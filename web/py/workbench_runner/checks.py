@@ -15,7 +15,7 @@ import sys
 from contextlib import redirect_stderr, redirect_stdout
 from typing import Any
 
-from .session import WORKSPACE, take_learner_modules
+from .session import WORKSPACE, described, take_learner_modules
 
 # Plugins that need a terminal, a debugger or a cache folder.
 _WITHOUT = ("cacheprovider", "debugging", "faulthandler", "pastebin", "junitxml", "doctest", "stepwise")
@@ -24,8 +24,17 @@ _WITHOUT = ("cacheprovider", "debugging", "faulthandler", "pastebin", "junitxml"
 class _Collector:
     """Collects one record per test, like the sidecar's pytest plugin."""
 
-    def __init__(self) -> None:
+    def __init__(self, folder: str) -> None:
+        self.folder = folder
         self.tests: list[dict[str, Any]] = []
+        self.error: dict[str, Any] | None = None
+
+    def pytest_exception_interact(self, call: Any, report: Any) -> None:
+        """The tests couldn't be loaded, so none of them ran: the learner's
+        file has an error, or no longer has what they import from it."""
+        if report.when == "collect":
+            exc = call.excinfo.value
+            self.error = described(exc.__cause__ or exc, self.folder)
 
     def pytest_runtest_logreport(self, report: Any) -> None:
         if report.when == "call":
@@ -73,7 +82,8 @@ def check(tests: str) -> dict[str, Any]:
     sidecar's ``TestRun``."""
     import pytest
 
-    collector = _Collector()
+    folder = os.path.dirname(tests)
+    collector = _Collector(folder)
     output = io.StringIO()
     saved_modules, saved_path = take_learner_modules(), list(sys.path)
     restore = _fresh_random_state()
@@ -83,14 +93,13 @@ def check(tests: str) -> dict[str, Any]:
     try:
         with redirect_stdout(output), redirect_stderr(output):
             code = int(pytest.main(
-                ["-q", "--no-header", "--rootdir", os.path.dirname(tests),
+                ["-q", "--no-header", "--rootdir", folder,
                  *(a for name in _WITHOUT for a in ("-p", f"no:{name}")), tests],
                 plugins=[collector]))
     finally:
         take_learner_modules()
-        folder = os.path.dirname(tests) + os.sep
         for name in set(sys.modules) - before:
-            if (getattr(sys.modules[name], "__file__", None) or "").startswith(folder):
+            if (getattr(sys.modules[name], "__file__", None) or "").startswith(folder + os.sep):
                 del sys.modules[name]
         sys.modules.update(saved_modules)
         sys.path[:] = saved_path
@@ -104,4 +113,5 @@ def check(tests: str) -> dict[str, Any]:
         "passed": sum(t["outcome"] == "passed" for t in collector.tests),
         "failed": sum(t["outcome"] in ("failed", "error") for t in collector.tests),
         "output": output.getvalue().replace(WORKSPACE + os.sep, ""),
+        "error": collector.error,
     }

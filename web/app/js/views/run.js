@@ -48,7 +48,10 @@ const testName = (nodeid) => {
 export function Report({ report, brief = false }) {
   const failing = report.tests.filter((t) => t.outcome === "failed" || t.outcome === "error");
   const shown = brief ? failing : [...failing, ...report.tests.filter((t) => !failing.includes(t))];
-  if (!report.tests.length) return html`<${Long} text=${report.output || "The tests didn't run."} kind="stderr" tail />`;
+  if (!report.tests.length) {
+    return report.error ? html`<${Problem} part=${report.error} />`
+      : html`<${Long} text=${report.output || "The tests didn't run."} kind="stderr" tail />`;
+  }
   return html`<ul class="tests">
     ${shown.map((test) => {
       const passed = test.outcome === "passed";

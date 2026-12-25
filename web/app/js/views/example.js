@@ -1,6 +1,6 @@
 // Code in a lesson that runs where it stands. Its numbers can be turned: drag
 // one sideways and the result follows.
-import { html, useEffect, useLayoutEffect, useMemo, useRef, useSignal } from "../../vendor/ui.js";
+import { html, useLayoutEffect, useMemo, useRef, useSignal } from "../../vendor/ui.js";
 import { numbers, paint, stepOf, turned } from "../editor/colors.js";
 import { createEditor } from "../editor/editor.js";
 import * as bench from "../state/workbench.js";
@@ -62,7 +62,8 @@ export function SmallEditor({ text, label, hint, onChange, onRun, focus = false 
     if (focus) editor.current.view.focus();
     return () => editor.current.view.destroy();
   }, []);
-  useEffect(() => editor.current.show("example", text), [text]);
+  // Before another key can arrive: a newer text in the editor would be lost to this one.
+  useLayoutEffect(() => editor.current.show("example", text), [text]);
   return html`<div class="small-editor" ref=${holder} />`;
 }
 

@@ -240,7 +240,7 @@ def member(thing: Any, name: str, depth: int = 0) -> Any:
         try:
             return Real(inspect.getattr_static(thing.value, name)
                         if isinstance(thing.value, type) else getattr(thing.value, name))
-        except AttributeError:
+        except (AttributeError, ImportError):  # NumPy loads some parts when asked, and not all came along
             return None
     if isinstance(thing, (Class, Instance)):
         found = _class_members(thing.of if isinstance(thing, Instance) else thing, isinstance(thing, Instance))
@@ -421,7 +421,7 @@ def _members(thing: Any) -> dict[str, Any]:
     if isinstance(thing, Source):
         return {n: member(thing, n) for n in thing.names}
     if isinstance(thing, Real) and not isinstance(thing.value, type):
-        return {n: member(thing, n) for n in dir(thing.value)}
+        return {n: found for n in dir(thing.value) if (found := member(thing, n)) is not None}
     if isinstance(thing, Instance):
         return _class_members(thing.of, True)
     if isinstance(thing, (Real, Class)):

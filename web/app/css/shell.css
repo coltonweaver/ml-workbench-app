@@ -134,8 +134,8 @@
   border-right: 1px solid var(--line);
   padding: 2px 4px;
   align-items: center;
-  justify-items: center;
 }
+[data-pose="rail"] > .dock > .button { justify-self: center; }
 [data-pose="rail"] .dock-item, [data-pose="rail"] .dock-run { min-height: 44px; justify-content: center; gap: 1px; }
 [data-pose="rail"] .dock-run > span:last-child { display: none; }
 

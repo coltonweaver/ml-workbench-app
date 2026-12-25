@@ -38,7 +38,7 @@ export async function ask(text, tensor = null) {
   files.save();
   const lesson = bench.lesson.peek();
   const context = describe({
-    lesson, tensor, progress: bench.learner.peek(), problem: bench.lastProblem(),
+    lesson, tensor, progress: bench.learner.peek(), problem: bench.lastProblem.peek(),
     code: lesson ? files.text(lesson.file) : null,
     also: (lesson?.also ?? []).filter((f) => files.edited(f.path)).map((f) => ({ path: f.path, text: files.text(f.path) })),
   });

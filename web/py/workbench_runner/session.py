@@ -91,19 +91,23 @@ def streams() -> Iterator[None]:
         sys.stdout, sys.stderr = saved
 
 
-def _learner_frames(tb: TracebackType | None) -> TracebackType | None:
-    """The traceback from the first frame that isn't this package's."""
+def _frames(tb: TracebackType | None, tests: str | None) -> TracebackType | None:
+    """The traceback without what called the learner's code: this package, or
+    pytest up to its first frame in the folder ``tests``."""
     here = os.path.dirname(os.path.abspath(__file__))
-    while tb is not None and os.path.dirname(os.path.abspath(tb.tb_frame.f_code.co_filename)) == here:
+    while tb is not None:
+        file = os.path.abspath(tb.tb_frame.f_code.co_filename)
+        if file.startswith((WORKSPACE, tests)) if tests else os.path.dirname(file) != here:
+            break
         tb = tb.tb_next
     return tb
 
 
-def emit_error(exc: BaseException) -> None:
-    tb = _learner_frames(exc.__traceback__)
-    lines = traceback.format_exception(type(exc), exc, tb)
+def described(exc: BaseException, tests: str | None = None) -> dict[str, Any]:
+    """An error as the page shows it."""
+    lines = traceback.format_exception(type(exc), exc, _frames(exc.__traceback__, tests))
     text = "".join(lines).replace(WORKSPACE + os.sep, "")
-    name, message = type(exc).__name__, str(exc)
+    name, message = type(exc).__name__, str(exc).replace(WORKSPACE + os.sep, "")
     # Where to put the cursor: the deepest frame in the learner's own files. An
     # error in a rank of ``launch`` happened inside that rank.
     where = None
@@ -113,7 +117,7 @@ def emit_error(exc: BaseException) -> None:
             where = {"file": frame.filename[len(WORKSPACE) + 1:], "line": frame.lineno}
     if isinstance(exc, SyntaxError) and (exc.filename or "").startswith(WORKSPACE + os.sep):
         where = {"file": exc.filename[len(WORKSPACE) + 1:], "line": exc.lineno}
-    emit({"type": "error", "ename": name, "evalue": message, "traceback": text, "where": where})
+    return {"type": "error", "ename": name, "evalue": message, "traceback": text, "where": where}
 
 
 def _guarded(run: Any) -> str:
@@ -124,7 +128,7 @@ def _guarded(run: Any) -> str:
             return "ok"
         except BaseException as exc:  # noqa: BLE001 - shown to the learner
             sys.stdout.flush()
-            emit_error(exc)
+            emit(described(exc))
             return "error"
     return "ok"
 

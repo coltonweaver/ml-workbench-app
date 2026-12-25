@@ -59,6 +59,8 @@ const update = () => {
   if (Object.keys(next).some((key) => next[key] !== last[key])) screen.value = next;
 };
 window.addEventListener("resize", update);
+// The event can come before the last size of an unfolding; this can't.
+new ResizeObserver(update).observe(document.documentElement);
 window.viewport?.addEventListener?.("segmentschange", update);
 navigator.devicePosture?.addEventListener("change", update);
 TOUCH.addEventListener("change", () => (touch.value = TOUCH.matches));

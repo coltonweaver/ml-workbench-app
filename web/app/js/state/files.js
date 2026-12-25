@@ -8,7 +8,10 @@ import { deviceFiles, document, remembered } from "./storage.js";
 // The version of each file that this device and the database last agreed on.
 // An older copy that differs from it was edited somewhere we hadn't seen.
 const agreed = remembered("agreed", {});
-/** Versions that lost to a newer one from another device, kept to go back to. */
+/**
+ * Versions put aside, to go back to. `lost` marks one that gave way to a newer
+ * edit on another device; the others the learner put aside themselves.
+ */
 export const kept = remembered("kept", {});
 
 function mergeFiles(mine, theirs) {
@@ -20,7 +23,7 @@ function mergeFiles(mine, theirs) {
     files[path] = !a || !b ? a ?? b : a.at === b.at ? (a.text >= b.text ? a : b) : a.at > b.at ? a : b;
     if (b) seen[path] = b.at;
     const loser = files[path] === a ? b : a;
-    if (a && b && a.text !== b.text && loser.at !== agreed.peek()[path]) lost[path] = loser;
+    if (a && b && a.text !== b.text && loser.at !== agreed.peek()[path]) lost[path] = { ...loser, lost: true };
   }
   agreed.value = { ...agreed.peek(), ...seen };
   if (Object.keys(lost).length) kept.value = { ...kept.peek(), ...lost };
@@ -92,7 +95,7 @@ export function save() {
   write(path, text);
 }
 
-/** Puts back the version another device's edit replaced, and keeps that one instead. */
+/** Trades places between a file and the version put aside. */
 export function swap(path) {
   const { [path]: other, ...rest } = kept.peek();
   if (!other) return;

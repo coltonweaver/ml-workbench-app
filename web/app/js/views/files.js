@@ -112,9 +112,9 @@ function Sheet() {
 
       <h3>Bring files in</h3>
       <p class="note">A text to train on, your .py files, or the Mac app's progress.json from ~/ml-workbench.</p>
-      <input type="file" multiple hidden ref=${picker} onChange=${async (e) => {
-        said.value = await add([...e.currentTarget.files]);
-        e.currentTarget.value = "";
+      <input type="file" multiple hidden ref=${picker} onChange=${async ({ currentTarget: input }) => {
+        said.value = await add([...input.files]);
+        input.value = ""; // the same file can be picked again
       }} />
       <div class="row"><button type="button" class="button small" onClick=${() => picker.current.click()}><${Icon} name="add" size=${18} />Add files</button>
         ${downloads.value && html`<button type="button" class="button small" onClick=${save}><${Icon} name="save" size=${18} />Save a copy of everything</button>`}</div>

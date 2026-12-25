@@ -3,6 +3,7 @@
 import { computed, html, signal, useEffect, useLayoutEffect, useRef } from "../../vendor/ui.js";
 import { stepOf, turned } from "../editor/colors.js";
 import * as editing from "../editor/editor.js";
+import { Stopped } from "../python/client.js";
 import * as files from "../state/files.js";
 import { go, keyboardTop, pose, setKeyboardTop, touch, typing, visible } from "../state/layout.js";
 import * as bench from "../state/workbench.js";
@@ -35,12 +36,15 @@ function suggest(view, typed) {
     return;
   }
   timer = setTimeout(async () => {
-    if (!bench.ready.peek() || bench.python.busy.peek()) return;
+    if (!bench.ready.peek() || bench.python.busy.peek()) {
+      hints.value = { completions: [], signatures: [] };
+      return;
+    }
     const { head } = view.state.selection.main;
     const line = view.state.doc.lineAt(head);
     const found = await bench.python.request("complete", {
       source: view.state.doc.toString(), line: line.number, column: head - line.from, path: path.peek(),
-    }).catch(() => null);
+    }).catch((error) => (error instanceof Stopped ? null : console.warn("No completions:", error)));
     if (id !== asked || !found) return;
     hints.value = { signatures: found.signatures, completions: typed ? found.completions : [] };
   }, 70);
@@ -55,13 +59,30 @@ function accept() {
 
 const leave = () => editor.view.contentDOM.blur();
 
+// The keyboard brings another layout with it. iOS scrolls to where a field was
+// when it got the focus, so a tap lays the page out first and focuses then.
+function makeRoom(event) {
+  const { view } = editor;
+  if (!touch.peek() || view.hasFocus || event.button) return;
+  const at = view.posAtCoords({ x: event.clientX, y: event.clientY }, false);
+  event.preventDefault();
+  event.stopPropagation();
+  typing.value = true;
+  queueMicrotask(() => {
+    view.dispatch({ selection: { anchor: at }, scrollIntoView: true });
+    view.focus();
+    typing.value = view.hasFocus;
+  });
+}
+
 export function CodePage() {
   const holder = useRef();
   useLayoutEffect(() => {
     let blurred = 0;
+    holder.current.addEventListener("mousedown", makeRoom, true);
     editor = editing.createEditor(holder.current, {
       label: "Your code",
-      onChange: (value) => files.type(path.peek(), value),
+      onChange: (value) => files.type(editor.path, value),
       onFocus: (focused) => {
         clearTimeout(blurred);
         if (focused) typing.value = touch.peek();
@@ -77,8 +98,9 @@ export function CodePage() {
     });
   }, []);
 
+  // Before another key can arrive: a newer text in the editor would be lost to this one.
   const [now, content] = [path.value, text.value];
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (now) editor.show(now, content);
   }, [now, content]);
 
@@ -110,12 +132,12 @@ export function CodePage() {
   </div>`;
 }
 
-/** Another device had an edit of this file that lost to a newer one. */
+/** An edit of this file gave way to a newer one from another device. */
 function Other() {
   const file = path.value;
-  if (!file || !files.kept.value[file]) return null;
-  return html`<div class="notice"><p>Another device has a different version of this file.</p>
-    <button type="button" class="button small" onClick=${() => files.swap(file)}>Switch to it</button>
+  if (!files.kept.value[file]?.lost) return null;
+  return html`<div class="notice"><p>You edited this file on two devices. This is the newer version.</p>
+    <button type="button" class="button small" onClick=${() => files.swap(file)}>Use the older one</button>
     <button type="button" class="button small quiet" onClick=${() => files.dismiss(file)}>Keep this one</button></div>`;
 }
 

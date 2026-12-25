@@ -223,14 +223,15 @@ export function goToLine(path, line) {
   go("code");
 }
 
-/** The last thing that went wrong, for the tutor. */
-export function lastProblem() {
-  for (const run of runs.peek()) {
-    if (run.lesson !== lessonId.peek()) continue;
-    if (run.error) return run.error.traceback;
+/** The last thing that went wrong in this lesson, for the tutor. */
+export const lastProblem = computed(() => {
+  for (const run of runs.value) {
+    if (run.lesson !== lessonId.value || run.status.value === "running") continue;
+    const error = run.error ?? run.report?.error;
+    if (error) return error.traceback;
     const failing = run.report?.tests.filter((t) => t.outcome === "failed" || t.outcome === "error") ?? [];
     if (failing.length) return failing.map((t) => `${t.nodeid.split("::").at(-1)}: ${t.message ?? "failed"}`).join("\n");
     if (run.kind === "check" || run.kind === "file") return null; // it went right
   }
   return null;
-}
+});

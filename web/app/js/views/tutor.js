@@ -36,7 +36,7 @@ export function TutorPage() {
   }
   const suggestions = [
     "Give me a hint, not the answer",
-    ...(bench.lastProblem() ? ["Why is this failing?"] : []),
+    ...(bench.lastProblem.value ? ["Why is this failing?"] : []),
     lesson ? "Explain the problem in this lesson" : "Where should I start?",
   ];
   return html`<div class="tutor-page">

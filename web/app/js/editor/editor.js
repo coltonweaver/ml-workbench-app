@@ -129,6 +129,7 @@ export function createEditor(parent, options) {
     doc: text, extensions: [extensions, path.endsWith(".md") ? EditorView.contentAttributes.of(forProse) : forPython],
   });
   const view = new EditorView({ parent, state: fresh("", "") });
+  if (!options.small) keepCursorInSight(view);
   const states = new Map(); // each file keeps its cursor, its undo history and its place on the page
   let open = null;
 
@@ -173,6 +174,20 @@ export function createEditor(parent, options) {
       view.dispatch({ effects: setError.of(line) });
     },
   };
+}
+
+/** Scrolls along when the editor gets shorter: output below it, a keyboard, the hinge. */
+function keepCursorInSight(view) {
+  let height = 0;
+  new ResizeObserver(() => {
+    const before = height;
+    height = view.scrollDOM.clientHeight;
+    if (!height || height >= before) return;
+    const cursor = view.coordsAtPos(view.state.selection.main.head);
+    if (!cursor) return;
+    const at = cursor.bottom - view.scrollDOM.getBoundingClientRect().top;
+    if (at > height && at <= before) view.scrollDOM.scrollTop += at - height + 6;
+  }).observe(view.scrollDOM);
 }
 
 // What the key row does
