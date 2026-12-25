@@ -26,16 +26,21 @@ function hinge() {
 
 function measure() {
   const { innerWidth: width, innerHeight: height } = window;
+  const style = getComputedStyle(document.documentElement);
+  const [top, right, bottom, left] = ["top", "right", "bottom", "left"].map((side) => parseFloat(style.getPropertyValue(`--inset-${side}`)) || 0);
+  const [free, tall] = [width - left - right, height - top - bottom];
   const real = hinge();
   // Safari keeps the hinge to itself unless a flag is on, so go by shape. The
   // hinge is halfway across the screen; on an upright page it is a little
   // above the middle, since the bars at the top belong to the screen too.
+  // In the Claude app they lie over the page, so it is the whole screen.
   const pose = real?.pose
-    ?? (width >= 820 && width > 1.15 * height ? "book"
-      : width >= 600 && height >= 620 ? "stand"
-        : height < 430 && width >= 540 ? "rail" : "fold");
-  const at = real?.at ?? (pose === "book" ? width / 2 : height * 0.46);
-  return { pose, width, height, hinge: at };
+    ?? (free >= 820 && free > 1.15 * tall ? "book"
+      : free >= 600 && tall >= 620 ? "stand"
+        : tall < 430 && free >= 540 ? "rail" : "fold");
+  const whole = top > 0;
+  const at = real?.at ?? (pose === "book" ? width / 2 : height * (whole ? 0.5 : 0.46));
+  return { pose, width, height, whole, hinge: at };
 }
 
 export const screen = signal(measure());
@@ -122,18 +127,19 @@ export function setSplit(at) {
 // Typing. iOS slides its keyboard over the page without telling a page in a
 // frame, so the editor moves into the part that stays clear: the visual
 // viewport where it says so, else a share of the height that fits the pose.
-// That's a guess on the safe side, since the page can have a title bar above
-// it. The key row can be dragged down to sit right on the keyboard.
+// That's a guess on the safe side, more so if there are bars above the page.
+// The key row can be dragged down to sit right on the keyboard.
 
 const KEYBOARD_TOP = { fold: 0.36, rail: 0.36, book: 0.37, stand: 0.54 };
+const ON_WHOLE_SCREEN = { fold: 0.46, rail: 0.42, book: 0.39, stand: 0.54 };
 const tops = remembered("keyboard", {});
 window.visualViewport?.addEventListener("resize", () => {
   const { height, offsetTop } = window.visualViewport;
   seen.value = window.innerHeight - height > 120 ? height + offsetTop : null;
 });
 export const keyboardTop = computed(() => {
-  const { pose, height } = screen.value;
-  return Math.round(seen.value ?? height * (tops.value[pose] ?? KEYBOARD_TOP[pose]));
+  const { pose, height, whole } = screen.value;
+  return Math.round(seen.value ?? height * (tops.value[pose] ?? (whole ? ON_WHOLE_SCREEN : KEYBOARD_TOP)[pose]));
 });
 export function setKeyboardTop(at) {
   const { pose, height } = screen.peek();

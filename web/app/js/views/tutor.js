@@ -1,6 +1,7 @@
 // A conversation with the tutor.
-import { html, useEffect, useRef, useSignal } from "../../vendor/ui.js";
+import { html, useEffect, useRef } from "../../vendor/ui.js";
 import { Blocks, parse } from "../markdown.js";
+import { remembered } from "../state/device.js";
 import * as tutor from "../state/tutor.js";
 import * as bench from "../state/workbench.js";
 import { Code } from "./example.js";
@@ -9,9 +10,10 @@ import { Icon } from "./icons.js";
 const Answer = ({ text }) => html`<${Blocks} blocks=${parse(text)} code=${(block) => (/^py/.test(block.language)
   ? html`<${Code} text=${block.text} />` : html`<pre class="code"><code>${block.text}</code></pre>`)} />`;
 
+const draft = remembered("question", ""); // not sent yet
+
 export function TutorPage() {
   const list = useRef();
-  const draft = useSignal("");
   const turns = tutor.turns.value;
   const answer = tutor.answer.value;
   const busy = answer !== null;

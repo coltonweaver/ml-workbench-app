@@ -1,5 +1,6 @@
 // Everything that ran this visit, newest first, and a place to try a line.
 import { html, useSignal } from "../../vendor/ui.js";
+import { remembered } from "../state/device.js";
 import { pose, visible } from "../state/layout.js";
 import { runs } from "../state/runs.js";
 import * as bench from "../state/workbench.js";
@@ -44,9 +45,10 @@ export function OutputPage() {
   </div>`;
 }
 
+const text = remembered("line", ""); // not run yet
+
 /** One line, or a few, run in the same session as the file. */
 function Scratch() {
-  const text = useSignal("");
   const busy = Boolean(bench.python.busy.value);
   const locked = bench.lesson.value && bench.locked.value;
   const run = () => {

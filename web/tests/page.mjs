@@ -21,7 +21,7 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 // puts above an artifact, and the whole screen.
 const SIZES = {
   folded: [382, 532], "folded, whole screen": [466, 678], sideways: [678, 292],
-  open: [951, 495], "open, whole screen": [951, 669], standing: [669, 777], "standing, whole screen": [669, 951],
+  "sideways, whole screen": [678, 466], open: [951, 495], "open, whole screen": [951, 669], standing: [669, 777], "standing, whole screen": [669, 951],
 };
 const POSES = { folded: "fold", sideways: "rail", open: "book", standing: "stand" };
 
@@ -599,6 +599,46 @@ Object.assign(scenarios["Python that doesn't arrive"], {
   before: (page) => page.route("**/rt/site.json", (route) => route.abort()),
 });
 
+// The Claude app gives the page the whole screen and lays its own bar over it.
+scenarios["under the Claude app's bar"] = async (phone) => {
+  const { page, context } = phone;
+  const devtools = await context.newCDPSession(page);
+  for (const [size, pose, top, right, bottom] of [
+    ["folded, whole screen", "fold", 100, 0, 34], ["sideways, whole screen", "rail", 44, 59, 21],
+    ["open, whole screen", "book", 68, 0, 21], ["standing, whole screen", "stand", 78, 0, 21],
+  ]) {
+    await devtools.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, topMax: top, right, rightMax: right, bottom, bottomMax: bottom, left: 0, leftMax: 0 } });
+    await phone.hold(size);
+    assert.equal(await page.locator(".app").getAttribute("data-pose"), pose);
+    const [width, height] = SIZES[size];
+    const clear = async (what) => {
+      await phone.sees(`${what}, ${pose}`);
+      const covered = await page.evaluate(([width, height]) => [...document.querySelectorAll("button, textarea, .bar, .cm-line")].filter((el) => {
+        const scrolls = el.closest(".lesson, .home, .cm-scroller, .feed, .talk, .sheet");
+        const { left, right, top, bottom } = el.getBoundingClientRect();
+        return el.checkVisibility() && !scrolls && right > left && (right > width || bottom > height);
+      }).map((el) => el.outerHTML.slice(0, 90)), [width - right, height - bottom]);
+      assert.deepEqual(covered, [], `${what}, ${pose}`);
+      assert.ok(await page.evaluate((top) => document.elementsFromPoint(innerWidth / 2, top - 4).every((el) => !el.closest(".page, .bar, .dock")), top), `${what} runs under the bar, ${pose}`);
+    };
+    for (const name of ["Lesson", "Code", "Output"]) {
+      await phone.go(name);
+      await clear(name);
+    }
+    if (pose === "stand" || pose === "book") {
+      const { x, y, width: w, height: h } = await page.locator(".hinge").boundingBox();
+      const off = pose === "book" ? x + w / 2 - width / 2 : y + h / 2 - height / 2;
+      assert.ok(Math.abs(off) < 2, `the line is ${off}px off the hinge, ${pose}`);
+    }
+    await phone.go("Code");
+    await phone.tap(page.locator(".editor .cm-line").last());
+    await page.locator(".keys").waitFor();
+    await phone.sees(`typing, ${pose}`);
+    await phone.tap(".key[aria-label='Hide the keyboard']");
+  }
+};
+scenarios["under the Claude app's bar"].saved = { ...inLesson("1.1", { coding: true }), progress: predicted };
+
 // When Safari quits, it clears what a page in a frame has stored, but not its
 // caches. And whatever the browser, Python is only downloaded once.
 scenarios["a second visit, after Safari has quit"] = async (phone) => {
@@ -623,6 +663,10 @@ scenarios["a second visit, after Safari has quit"] = async (phone) => {
   await phone.tap(phone.button("Stop"));
   await phone.ready();
   assert.ok(downloaded() < 0.1);
+  await phone.go("Output");
+  await phone.tap(".composer .cm-content");
+  await page.keyboard.type("1 + 1");
+  await phone.go("Code");
   await page.waitForTimeout(600); // typing is saved when it pauses
 
   await context.addInitScript(() => localStorage.clear());
@@ -634,6 +678,9 @@ scenarios["a second visit, after Safari has quit"] = async (phone) => {
   await phone.code("print(open('notes.txt').read())\n");
   await phone.run();
   await page.getByText("kept", { exact: true }).first().waitFor();
+  await phone.go("Output");
+  await phone.tap(page.getByRole("button", { name: "Run this line" }));
+  await page.locator(".run").first().getByText("2", { exact: true }).waitFor();
 };
 
 scenarios["a second file"] = async (phone) => {

@@ -5,7 +5,7 @@
 .app {
   height: var(--clear, 100%);
   display: grid;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  padding: var(--inset-top) var(--inset-right) 0 var(--inset-left);
 }
 .page { overflow: hidden auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .page[data-page="code"], .page[data-page="output"], .page[data-page="tutor"] { overflow: hidden; }
@@ -30,11 +30,11 @@
 
 /* Open like a book: the hinge runs down the gutter. */
 .app[data-pose="book"][data-home="false"] {
-  grid-template: "bar-1 hinge bar-2" auto "page-1 hinge page-2" minmax(0, 1fr) / calc(var(--split) - 20px) 40px minmax(0, 1fr);
+  grid-template: "bar-1 hinge bar-2" auto "page-1 hinge page-2" minmax(0, 1fr) / calc(var(--split) - var(--inset-left) - 20px) 40px minmax(0, 1fr);
 }
 /* Half open, standing: read above the hinge, work below it. */
 .app[data-pose="stand"][data-home="false"] {
-  grid-template: "page-1 page-1" calc(var(--split) - 12px) "hinge hinge" 24px "bar-1 bar-2" auto "page-2 page-2" minmax(0, 1fr) / auto minmax(0, 1fr);
+  grid-template: "page-1 page-1" calc(var(--split) - var(--inset-top) - 12px) "hinge hinge" 24px "bar-1 bar-2" auto "page-2 page-2" minmax(0, 1fr) / auto minmax(0, 1fr);
 }
 :is([data-pose="book"], [data-pose="stand"]) > .page { grid-area: page-1; }
 :is([data-pose="book"], [data-pose="stand"]) > .page[data-page="code"] { grid-area: page-2; }
@@ -48,7 +48,7 @@
 .app[data-typing="true"][data-pose="stand"] > .page:not([data-page="code"]) { display: none; }
 .app[data-typing="true"][data-pose="rail"] > .page { grid-area: page !important; border: 0 !important; }
 .app[data-typing="true"][data-pose="rail"] > .page:not([data-page="code"]) { display: none; }
-.app[data-typing="true"][data-pose="book"] { grid-template: "page-1 hinge page-2" minmax(0, 1fr) / calc(var(--split) - 20px) 40px minmax(0, 1fr); }
+.app[data-typing="true"][data-pose="book"] { grid-template: "page-1 hinge page-2" minmax(0, 1fr) / calc(var(--split) - var(--inset-left) - 20px) 40px minmax(0, 1fr); }
 
 /* Under the key row, so it only shows if the keyboard starts further down. */
 .fit { position: fixed; top: calc(var(--clear) + 10px); inset-inline: 0; padding: 0 16px; text-align: center; font-size: 14px; color: var(--ink-2); }
@@ -95,7 +95,7 @@
   align-items: stretch;
   border-top: 1px solid var(--line);
   background: var(--side);
-  padding: 4px 4px max(4px, env(safe-area-inset-bottom));
+  padding: 4px 4px max(4px, var(--inset-bottom));
 }
 .dock-item, .dock-run {
   display: flex;
@@ -136,7 +136,7 @@
   width: 68px;
   border-top: 0;
   border-right: 1px solid var(--line);
-  padding: 2px 4px;
+  padding: 2px 4px max(2px, var(--inset-bottom));
   align-items: center;
 }
 [data-pose="rail"] > .dock > .button { justify-self: center; }
@@ -164,7 +164,7 @@
   overscroll-behavior: contain;
   display: grid;
   gap: 12px;
-  padding: 10px var(--gutter) max(24px, env(safe-area-inset-bottom));
+  padding: 10px var(--gutter) max(24px, var(--inset-bottom));
   background: var(--bg);
   border-radius: 18px 18px 0 0;
 }

@@ -57,7 +57,7 @@
   .module-title:hover .module-name { background: none; color: var(--accent-ink); }
 }
 
-[data-pose="book"] .home { grid-template-columns: calc(var(--middle) - 20px) minmax(0, 1fr); column-gap: 40px; max-width: none; height: 100%; padding: 0; }
+[data-pose="book"] .home { grid-template-columns: calc(var(--middle) - var(--inset-left) - 20px) minmax(0, 1fr); column-gap: 40px; max-width: none; height: 100%; padding: 0; }
 [data-pose="book"] :is(.front, .contents) { overflow: auto; overscroll-behavior: contain; padding: 14px var(--gutter) 40px; }
 [data-pose="book"] .front { padding-right: 0; }
 [data-pose="book"] .brand { margin-right: 0; }
@@ -179,7 +179,8 @@
 .output-page { container-type: inline-size; }
 @container (max-width: 440px) { .run time { display: none; } }
 @container (max-width: 300px) { .page-head h1 { font-size: 21px; } }
-.composer { display: flex; align-items: flex-end; gap: 8px; padding: 8px 10px max(8px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--side); }
+.composer { display: flex; align-items: flex-end; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--line); background: var(--side); }
+:is([data-pose="rail"], [data-pose="book"]) .composer { padding-bottom: max(8px, var(--inset-bottom)); }
 .composer .field { max-height: 140px; field-sizing: content; }
 .composer .button { min-height: 48px; width: 48px; }
 .small-editor { flex: 1; max-height: 180px; overflow: auto; background: var(--code-bg); }
