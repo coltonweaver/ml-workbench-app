@@ -4,18 +4,35 @@ from __future__ import annotations
 
 import io
 import json
+import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from typing import Any
 
 # A runaway print loop shouldn't fill the phone's memory.
 MAX_STREAM = 400_000
 
 sink: Callable[[str], None] = print
+_muted = False
 
 
 def emit(event: dict[str, Any]) -> None:
-    sink(json.dumps(event, separators=(",", ":"), ensure_ascii=False))
+    if not _muted:
+        sink(json.dumps(event, separators=(",", ":"), ensure_ascii=False))
+
+
+@contextmanager
+def muted() -> Iterator[None]:
+    """Nothing goes out, for code that only runs for the names it defines."""
+    global _muted
+    sys.stdout.flush()
+    before, _muted = _muted, True
+    try:
+        yield
+        sys.stdout.flush()
+    finally:
+        _muted = before
 
 
 class Stream(io.TextIOBase):

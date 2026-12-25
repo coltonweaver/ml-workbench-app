@@ -5,8 +5,13 @@ It plays the part of the Mac app's sidecar and Jupyter kernel, in one
 interpreter. Everything it has to say goes out through ``events.emit``.
 """
 
+try:
+    import wasm_loops  # noqa: F401 - swaps in NumPy's fast loops
+except ImportError:
+    pass  # not in a browser
+
 from .checks import check
 from .completion import complete
-from .session import execute, rerun, run_file, run_snippet
+from .session import changed, execute, rerun, reset, run_file, run_snippet
 
-__all__ = ["check", "complete", "execute", "rerun", "run_file", "run_snippet"]
+__all__ = ["changed", "check", "complete", "execute", "rerun", "reset", "run_file", "run_snippet"]

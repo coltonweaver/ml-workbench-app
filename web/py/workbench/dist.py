@@ -18,6 +18,7 @@ have cost on a real network.
 from __future__ import annotations
 
 import ast
+import importlib
 import importlib.abc
 import importlib.machinery
 import importlib.util
@@ -302,6 +303,21 @@ def _without_ours(tb: TracebackType | None) -> TracebackType | None:
     return out
 
 
+def _home(fn: Any) -> tuple[str, str]:
+    """The folder and module that a rank imports ``fn`` from. A file that was
+    run, not imported, calls itself ``__main__``, so the name comes from its
+    path."""
+    if isinstance(fn, FunctionType) and fn.__qualname__ == fn.__name__ != "<lambda>":
+        path, workspace = os.path.abspath(fn.__code__.co_filename), os.environ.get("HOME", "/workspace")
+        if os.path.exists(path):
+            root = workspace if path.startswith(workspace + os.sep) else None
+            name = os.path.relpath(path, root)[:-3].replace(os.sep, ".") if root else fn.__module__
+            if name != "__main__":
+                return os.path.dirname(path), name
+    raise ValueError(f"launch needs a function defined at the top level of a file, such as m08/collectives.py, "
+                     f"because each rank imports it fresh; got {getattr(fn, '__qualname__', fn)!r}")
+
+
 def launch(fn: Callable[..., Any], world_size: int, args: Sequence[Any] = (), timeout: float = 120,
            threads: int = 1) -> list[Any]:
     """Run ``fn(rank, world_size, *args)`` on ``world_size`` ranks and return
@@ -310,23 +326,18 @@ def launch(fn: Callable[..., Any], world_size: int, args: Sequence[Any] = (), ti
     from torch._steps import call
     from torch.distributed import World
 
-    home = sys.modules.get(getattr(fn, "__module__", None) or "")
-    if not isinstance(fn, FunctionType) or home is None or getattr(home, fn.__name__, None) is not fn \
-            or fn.__module__ == "__main__":
-        raise ValueError(f"launch needs a function defined at the top level of a file, such as m08/collectives.py, "
-                         f"because each rank imports it fresh; got {getattr(fn, '__qualname__', fn)!r}")
+    folder, module = _home(fn)
     if world_size < 1:
         raise ValueError(f"world_size must be at least 1, not {world_size}")
-    folders = [os.environ.get("HOME", "/workspace"), os.path.dirname(os.path.abspath(home.__file__))]
-    finder = _Finder(list(dict.fromkeys(folders)))
-    sent = pickle.dumps((fn, tuple(args)))
+    finder = _Finder(list(dict.fromkeys([os.environ.get("HOME", "/workspace"), folder])))
+    sent = pickle.dumps(tuple(args))
     world = World(world_size)
     ranks = [_Rank(world, r, finder) for r in range(world_size)]
 
     def begin(rank: int) -> Callable[[], Any]:
         def steps() -> Any:
-            mine, given = pickle.loads(sent)
-            return call(mine, rank, world_size, *given)
+            mine = getattr(importlib.import_module(module), fn.__name__)
+            return call(mine, rank, world_size, *pickle.loads(sent))
         return steps
 
     before = finder.take()

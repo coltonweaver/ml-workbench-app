@@ -4,13 +4,12 @@
     course/tests.json     {lesson id: {file name: source}} hidden tests
     course/python.json    {path: source} for workbench, torch and the runner
 
-Lesson text that only makes sense on the Mac (its GPU, separate processes, a
-training run of several minutes) has a web wording in ``web/content``; see
-``overrides`` below.
+Text and examples that only make sense on the Mac (its GPU, separate
+processes, a training run of several minutes) are changed on the way, as
+``content/web.yaml`` says.
 """
 
 from __future__ import annotations
-
 
 import sys
 from pathlib import Path
@@ -39,11 +38,28 @@ def python_sources() -> dict[str, str]:
     return out
 
 
-def lesson_json(lesson: Lesson) -> dict[str, Any]:
+def edited(text: str, edits: list[dict[str, str]], where: str) -> str:
+    for edit in edits:
+        found = text.count(edit["find"])
+        if found != 1:
+            raise SystemExit(f"web/content/web.yaml: {where} has this text {found} times:\n{edit['find']}")
+        text = text.replace(edit["find"], edit["replace"])
+    return text
+
+
+def lesson_json(lesson: Lesson, web: dict[str, Any]) -> dict[str, Any]:
     def problem(p: Any) -> dict[str, Any]:
         return {"kind": p.kind, "prompt": p.prompt.strip(), "options": p.options,
                 "answer": p.answer, "tolerance": p.tolerance}
 
+    edits = web.get("edits", [])
+
+    def changed(name: str, text: str | None) -> str | None:
+        here = [e for e in edits if e["in"] == name]
+        return edited(text or "", here, f"{lesson.id} {name}") if here else text
+
+    predict = problem(lesson.predict)
+    predict["prompt"] = changed("predict", predict["prompt"])
     return {
         "id": lesson.id,
         "title": lesson.title,
@@ -52,21 +68,26 @@ def lesson_json(lesson: Lesson) -> dict[str, Any]:
         "stub": Path(lesson.stub).read_text(encoding="utf-8") if lesson.stub else None,
         "tests": lesson.tests,
         "concepts": lesson.concepts,
-        "predict": problem(lesson.predict),
+        "predict": predict,
         "warmups": [{"problem": problem(w.problem), "explain": w.explain} for w in lesson.warmups],
-        **{name: lesson.sections.get(name) for name in ("hook", "build", "explain", "stretch")},
+        "setup": web.get("setup"),
+        **{name: changed(name, lesson.sections.get(name)) for name in ("hook", "build", "explain", "stretch")},
     }
 
 
-def module_json(module: Module) -> dict[str, Any]:
+def module_json(module: Module, web: dict[str, Any]) -> dict[str, Any]:
     return {"id": module.id, "number": module.number, "title": module.title,
-            "summary": module.summary.strip(), "lessons": [lesson_json(l) for l in module.lessons]}
+            "summary": module.summary.strip(),
+            "lessons": [lesson_json(l, web.pop(l.id, {})) for l in module.lessons]}
 
 
 def pack(out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     catalog = Catalog(str(CONTENT))
-    write_json(out / "lessons.json", {"modules": [module_json(m) for m in catalog.modules]})
+    web = yaml.safe_load((WEB / "content" / "web.yaml").read_text(encoding="utf-8"))
+    write_json(out / "lessons.json", {"modules": [module_json(m, web) for m in catalog.modules]})
+    if web:
+        raise SystemExit(f"web/content/web.yaml: no such lessons: {', '.join(web)}")
     write_json(out / "tests.json", {
         lesson.id: {lesson.tests: Path(lesson.tests_path).read_text(encoding="utf-8")}
         for module in catalog.modules for lesson in module.lessons

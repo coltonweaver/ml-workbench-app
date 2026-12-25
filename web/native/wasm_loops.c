@@ -1,7 +1,8 @@
 /* Faster inner loops for the NumPy in Pyodide, which is built without BLAS or
  * SIMD. Importing this module swaps them into np.matmul, np.exp and np.tanh,
  * so the learner's own arrays get them too, and adds the few functions that
- * the browser's torch leans on. ./build.sh compiles it. */
+ * the browser's torch leans on. It also keeps an eye on how much memory
+ * arrays hold. ./build.sh compiles it. */
 
 #define PY_SSIZE_T_CLEAN
 #define NPY_NO_DEPRECATED_API NPY_2_0_API_VERSION
@@ -287,6 +288,85 @@ max_pool(PyObject *self, PyObject *args)
     Py_RETURN_NONE;
 }
 
+/* ---- memory ----
+
+   A tensor and its backward function hold each other, so a finished training
+   step is garbage that only Python's cycle collector can free. The collector
+   counts objects, not bytes: a few hundred small ones can hold a gigabyte, and
+   a phone doesn't have many of those. So NumPy's allocator gets a counter,
+   and once enough has piled up it asks for a collection, which Python runs
+   between two bytecodes. */
+
+#define SLACK ((size_t)96 << 20)
+
+static PyDataMem_Handler *inner;
+static size_t live, kept;
+static int asked;
+
+static int
+collect(void *unused)
+{
+    PyGC_Collect();
+    kept = live;
+    asked = 0;
+    return 0;
+}
+
+static void
+grew(size_t size)
+{
+    live += size;
+    size_t slack = kept / 4 > SLACK ? kept / 4 : SLACK;
+    if (!asked && live > kept + slack && Py_AddPendingCall(collect, NULL) == 0) asked = 1;
+}
+
+static void *
+counted_malloc(void *unused, size_t size)
+{
+    void *p = inner->allocator.malloc(inner->allocator.ctx, size);
+    if (p) grew(size);
+    return p;
+}
+
+static void *
+counted_calloc(void *unused, size_t n, size_t size)
+{
+    void *p = inner->allocator.calloc(inner->allocator.ctx, n, size);
+    if (p) grew(n * size);
+    return p;
+}
+
+static void *
+counted_realloc(void *unused, void *p, size_t size)
+{
+    return inner->allocator.realloc(inner->allocator.ctx, p, size);
+}
+
+static void
+counted_free(void *unused, void *p, size_t size)
+{
+    inner->allocator.free(inner->allocator.ctx, p, size);
+    live -= size < live ? size : live;
+}
+
+static PyDataMem_Handler counted = {
+    "counted", 1, {NULL, counted_malloc, counted_calloc, counted_realloc, counted_free}};
+
+static int
+count_memory(void)
+{
+    PyObject *before = PyDataMem_GetHandler();
+    if (!before) return -1;
+    inner = PyCapsule_GetPointer(before, "mem_handler");
+    if (!inner) return -1;  /* `before` stays referenced: arrays go through it from now on */
+    PyObject *capsule = PyCapsule_New(&counted, "mem_handler", NULL);
+    if (!capsule) return -1;
+    PyObject *old = PyDataMem_SetHandler(capsule);
+    Py_DECREF(capsule);
+    Py_XDECREF(old);
+    return old ? 0 : -1;
+}
+
 static PyMethodDef methods[] = {
     {"take_patches", take_patches, METH_VARARGS, "take_patches(x, rows, kh, kw, sh, sw): x's windows into rows."},
     {"add_patches", add_patches, METH_VARARGS, "add_patches(x, rows, kh, kw, sh, sw): rows back into x."},
@@ -338,7 +418,7 @@ start(PyObject *module)
         || swap_loop(numpy, "exp", exp_loop, NPY_FLOAT) < 0
         || swap_loop(numpy, "tanh", tanh_loop, NPY_FLOAT) < 0;
     Py_DECREF(numpy);
-    return failed ? -1 : 0;
+    return failed || count_memory() < 0 ? -1 : 0;
 }
 
 static PyModuleDef_Slot slots[] = {{Py_mod_exec, start}, {0, NULL}};
