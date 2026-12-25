@@ -88,7 +88,13 @@ export function extent(lists, { log = false, pad = 0.04, zero = false } = {}) {
 export function useWidth(ref) {
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)));
+    const measure = () => {
+      const { paddingLeft, paddingRight } = getComputedStyle(ref.current);
+      setWidth(Math.max(0, Math.floor(ref.current.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight))));
+    };
+    measure();
+    // In the next frame, since what gets drawn can change the sizes around it.
+    const observer = new ResizeObserver(() => requestAnimationFrame(() => ref.current && measure()));
     observer.observe(ref.current);
     return () => observer.disconnect();
   }, []);

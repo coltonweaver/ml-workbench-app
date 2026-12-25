@@ -1,5 +1,5 @@
 // Serves web/dist the way the artifact host does: the same kinds of file
-// refused, the same content policy.
+// refused, the same content policy, nothing for the browser to reuse.
 //
 //     node web/tests/host.mjs 8000        to open the page yourself
 import { createServer } from "node:http";
@@ -27,7 +27,7 @@ export function host(port = 0, root = DIST) {
     if (!type) return response.writeHead(415).end();
     try {
       const body = await readFile(file);
-      response.writeHead(200, { "content-type": type, "content-length": body.length, "content-security-policy": POLICY, "cache-control": "max-age=60" });
+      response.writeHead(200, { "content-type": type, "content-length": body.length, "content-security-policy": POLICY, "cache-control": "private, no-cache, no-transform" });
       response.end(body);
     } catch {
       response.writeHead(404).end();

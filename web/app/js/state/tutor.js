@@ -1,8 +1,8 @@
 // The tutor: Claude, asked through the artifact on the learner's own account.
 import { batch, effect, signal } from "../../vendor/ui.js";
 import { RULES, describe } from "./context.js";
+import { remembered } from "./device.js";
 import * as files from "./files.js";
-import { remembered } from "./storage.js";
 import * as bench from "./workbench.js";
 
 const MAX_TURNS = 40;

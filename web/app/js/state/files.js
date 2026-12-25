@@ -1,7 +1,8 @@
 // The learner's code: one file per lesson or group of lessons, as on the Mac.
 // A file that hasn't been touched isn't stored; it reads as the lesson's stub.
 import { signal } from "../../vendor/ui.js";
-import { deviceFiles, document, remembered } from "./storage.js";
+import { deviceFiles, remembered } from "./device.js";
+import { document } from "./storage.js";
 
 /** @typedef {{ text: string, at: number }} File  `at` is the time of the last edit, in ms */
 
@@ -134,7 +135,8 @@ export function forPython() {
 export const paths = () => [...stubs.keys()];
 
 // Files of the learner's own, such as a text to train on, and ones their code
-// writes. They stay on this device.
+// writes, such as a trained model. They can be too big for the database, and
+// are easy to make again, so they stay on this device.
 
 /** @type {import("../../vendor/ui.js").Signal<Record<string, Uint8Array | string>>} */
 export const own = signal({});

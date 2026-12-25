@@ -3,10 +3,10 @@
 import { html, useEffect, useMemo, useRef } from "../../vendor/ui.js";
 import { Blocks, parse } from "../markdown.js";
 import { neighbor } from "../state/course.js";
+import { remembered } from "../state/device.js";
 import { go, pose, single, visible } from "../state/layout.js";
 import * as progress from "../state/progress.js";
 import { CONFIDENCE, conceptName } from "../state/review.js";
-import { remembered } from "../state/storage.js";
 import * as bench from "../state/workbench.js";
 import { Code, Example } from "./example.js";
 import { More } from "./files.js";

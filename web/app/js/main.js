@@ -1,8 +1,4 @@
-import { h, render } from "../vendor/ui.js";
-import { connect as connectStorage } from "./state/storage.js";
-import { connect as connectTutor } from "./state/tutor.js";
-import { python, setUp } from "./state/workbench.js";
-import { App } from "./views/shell.js";
+import { load } from "./state/device.js";
 
 const root = document.getElementById("app");
 
@@ -12,21 +8,19 @@ if (CSS.supports("-webkit-touch-callout", "none")) {
   document.querySelector('meta[name="viewport"]').content += ", maximum-scale=1";
 }
 
-async function open() {
+async function course() {
   const response = await fetch(new URL("../course/lessons.json", import.meta.url));
   if (!response.ok) throw new Error(`the server answered ${response.status}`);
-  setUp(await response.json());
-  root.replaceChildren();
-  render(h(App), root);
-  python.start();
-  connectStorage();
-  connectTutor();
+  return response.json();
 }
 
-open().catch((error) => {
-  console.error(error);
-  const message = document.createElement("p");
-  message.className = "opening";
-  message.textContent = `The course didn't load: ${error.message}. Check your connection and reload.`;
-  root.replaceChildren(message);
-});
+// The app's parts read what this device remembers as they load, so that comes first.
+Promise.all([load().then(() => import("./app.js")), course()])
+  .then(([app, course]) => app.open(root, course))
+  .catch((error) => {
+    console.error(error);
+    const message = document.createElement("p");
+    message.className = "opening";
+    message.textContent = `The course didn't load: ${error.message}. Check your connection and reload.`;
+    root.replaceChildren(message);
+  });

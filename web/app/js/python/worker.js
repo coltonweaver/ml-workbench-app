@@ -1,76 +1,19 @@
 // The page's Python, off the main thread. One request at a time: Python has
 // one thread here, and stopping it means ending this worker.
 import { boot, WORKSPACE } from "./boot.js";
+import { open, RT } from "./files.js";
 
-const RT = new URL("../../rt/", import.meta.url).href;
 const post = (message) => self.postMessage(message);
-
-// Downloads count toward the progress bar by their size on disk, which the
-// manifest knows even when the server compresses them.
-let loaded = 0;
-let total = 0;
-
-const fetchPlain = self.fetch.bind(self);
-
-function count(bytes) {
-  loaded += bytes;
-  if (total) post({ type: "progress", loaded, total });
-}
-
-// Pyodide fetches its engine, a third of the download, on its own. Let it, but
-// count along.
-self.fetch = async (resource, options) => {
-  const response = await fetchPlain(resource, { ...options, cache: "force-cache" });
-  if (!response.ok || !String(resource.url ?? resource).endsWith(".wasm")) return response;
-  const { status, headers } = response;
-  const counted = response.body.pipeThrough(new TransformStream({
-    transform(chunk, controller) {
-      count(chunk.length);
-      controller.enqueue(chunk);
-    },
-  }));
-  return new Response(counted, { status, headers });
-};
-
-async function read(path) {
-  // A restart after Stop reads everything again, from the browser's cache.
-  const response = await fetchPlain(new URL(path, RT), { cache: "force-cache" });
-  if (!response.ok) throw new Error(`${path}: the server answered ${response.status}`);
-  const chunks = [];
-  let size = 0;
-  for (const reader = response.body.getReader(); ; ) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    size += value.length;
-    count(value.length);
-  }
-  const bytes = new Uint8Array(size);
-  let at = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, at);
-    at += chunk.length;
-  }
-  return bytes;
-}
-
-const json = async (path) => JSON.parse(new TextDecoder().decode(await read(path)));
 
 async function start() {
   const began = performance.now();
-  const manifest = await json("manifest.json");
-  total = manifest.size;
-  const tests = json("../course/tests.json");
-  const pyodide = await boot(
-    {
-      indexURL: RT,
-      manifest,
-      json,
-      bytes: read,
-      emptyZip: (bytes) => URL.createObjectURL(new Blob([bytes])),
-    },
-    { onStage: (stage) => post({ type: "stage", stage }) },
-  );
+  const runtime = await open((loaded, total) => post({ type: "progress", loaded, total }));
+  // Pyodide fetches its engine, a third of it all, on its own.
+  const engine = "pyodide.asm.wasm";
+  const fetchPlain = self.fetch.bind(self);
+  self.fetch = (resource, options) => (String(resource.url ?? resource) === RT + engine ? runtime.response(engine) : fetchPlain(resource, options));
+  const tests = runtime.json("../course/tests.json");
+  const pyodide = await boot({ ...runtime, indexURL: RT, emptyZip: (bytes) => URL.createObjectURL(new Blob([bytes])) });
   const { FS } = pyodide;
   FS.mkdirTree(WORKSPACE);
   pyodide.globals.set("_send", (text) => post({ type: "event", id: current, event: JSON.parse(text) }));
@@ -87,7 +30,10 @@ del _send
     FS.mkdirTree(`/course/${lesson}`);
     for (const [name, source] of Object.entries(files)) FS.writeFile(`/course/${lesson}/${name}`, source);
   }
+  // Once code runs, nothing else in here does until it ends.
+  await runtime.kept();
   post({ type: "ready", ms: Math.round(performance.now() - began) });
+  runtime.tidy().catch(() => {});
   return { FS, runner, pyodide };
 }
 

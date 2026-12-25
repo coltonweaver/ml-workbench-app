@@ -2,46 +2,8 @@
 // and one in the artifact's database, private to the learner, so the record
 // follows them from the folded phone to the Mac. The two are merged, never
 // overwritten, and nothing goes to the database before it has been read.
-import { effect, signal } from "../../vendor/ui.js";
-
-const PREFIX = "workbench:";
-
-/** localStorage, or memory where the browser won't lend us any. */
-export const local = (() => {
-  const memory = new Map();
-  let store = null;
-  try {
-    store = window.localStorage;
-    store.setItem(`${PREFIX}test`, "1");
-    store.removeItem(`${PREFIX}test`);
-  } catch {
-    store = null;
-  }
-  return {
-    get(name) {
-      try {
-        return JSON.parse((store ? store.getItem(PREFIX + name) : memory.get(name)) ?? "null");
-      } catch {
-        return null;
-      }
-    },
-    set(name, value) {
-      const text = JSON.stringify(value);
-      try {
-        store ? store.setItem(PREFIX + name, text) : memory.set(name, text);
-      } catch {
-        memory.set(name, text); // full: this visit still works
-      }
-    },
-  };
-})();
-
-/** A signal that remembers its value on this device. */
-export function remembered(name, initial) {
-  const value = signal(local.get(name) ?? initial);
-  effect(() => local.set(name, value.value));
-  return value;
-}
+import { signal } from "../../vendor/ui.js";
+import { local } from "./device.js";
 
 /**
  * How well the record is kept: "connecting" while the database hasn't
@@ -169,46 +131,3 @@ export async function connect() {
 export function flush() {
   for (const document of documents.values()) document.save();
 }
-
-// Files that Python writes (a trained model, a critique) are bytes, too big
-// for a document and easy to make again. They stay on this device.
-
-const DATABASE = "workbench";
-const STORE = "files";
-let opened = null;
-
-function files(mode, use) {
-  opened ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open(DATABASE, 1);
-    request.onupgradeneeded = () => request.result.createObjectStore(STORE);
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-  return opened.then((db) => new Promise((resolve, reject) => {
-    const transaction = db.transaction(STORE, mode);
-    const request = use(transaction.objectStore(STORE));
-    transaction.oncomplete = () => resolve(request?.result);
-    transaction.onerror = transaction.onabort = () => reject(transaction.error);
-  }));
-}
-
-export const deviceFiles = {
-  /** @returns {Promise<Record<string, Uint8Array | string>>} */
-  async all() {
-    try {
-      const [names, contents] = await Promise.all([files("readonly", (s) => s.getAllKeys()), files("readonly", (s) => s.getAll())]);
-      return Object.fromEntries(names.map((name, i) => [name, contents[i]]));
-    } catch {
-      return {};
-    }
-  },
-  /** @param {string} path @param {Uint8Array | string | null} content null deletes it */
-  async set(path, content) {
-    try {
-      await files("readwrite", (s) => (content === null ? s.delete(path) : s.put(content, path)));
-      return true;
-    } catch {
-      return false;
-    }
-  },
-};

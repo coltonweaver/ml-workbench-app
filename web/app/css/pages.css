@@ -135,7 +135,7 @@
 .example-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px 8px; }
 .example-output { border-top: 1px solid var(--line); background: var(--surface); padding: 12px 14px; }
 .lesson .code:not(.example .code) { padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--code-bg); }
-.turn { border-bottom: 2px dotted color-mix(in srgb, var(--py-number) 55%, transparent); cursor: ew-resize; touch-action: none; padding: 4px 3px; margin: -4px -3px; border-radius: 4px; user-select: none; -webkit-user-select: none; }
+.turn { border-bottom: 2px dotted color-mix(in srgb, var(--py-number) 55%, transparent); cursor: ew-resize; touch-action: pan-y; padding: 4px 3px; margin: -4px -3px; border-radius: 4px; user-select: none; -webkit-user-select: none; }
 .turn.turning { background: var(--code-select); }
 [data-locked="true"] .turn { border-bottom-color: transparent; cursor: default; touch-action: auto; }
 

@@ -26,22 +26,23 @@ function writeAll(FS, root, files) {
 /**
  * @param {{ manifest: object, json: (path: string) => Promise<object>,
  *           bytes: (path: string) => Promise<Uint8Array>,
+ *           module?: (path: string) => Promise<object>,
  *           indexURL: string, emptyZip: (bytes: Uint8Array) => string }} source
- * @param {{ onStage?: (stage: string) => void, stdout?: Function, stderr?: Function }} options
+ * @param {{ stdout?: Function, stderr?: Function }} options
  */
 export async function boot(source, options = {}) {
-  const stage = options.onStage ?? (() => {});
-  const { loadPyodide } = await import(`${source.indexURL}pyodide.mjs`);
   const extensions = Object.entries(source.manifest.extensions);
   // Everything is requested at once; the wasm engine starts compiling while
   // the rest arrives.
+  const engine = source.module?.("pyodide.asm.mjs");
   const stdlib = source.json("stdlib.json");
   const site = source.json("site.json");
   const compiled = Promise.all(extensions.map(([, served]) => source.bytes(served)));
   const course = source.json("../course/python.json");
-  stage("engine");
-  const pyodide = await loadPyodide({
+  const { loadPyodide } = await import(`${source.indexURL}pyodide.mjs`);
+  return loadPyodide({
     indexURL: source.indexURL,
+    createPyodideModule: (await engine)?.default,
     stdLibURL: source.emptyZip(EMPTY_ZIP),
     lockFileContents: source.manifest.lock,
     // Pyodide's default path has only the archive, not the plain folder.
@@ -56,6 +57,4 @@ export async function boot(source, options = {}) {
     stdout: options.stdout,
     stderr: options.stderr,
   });
-  stage("packages");
-  return pyodide;
 }

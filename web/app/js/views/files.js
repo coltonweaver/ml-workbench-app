@@ -2,6 +2,7 @@
 // learner's own, the record from the Mac, and a copy of everything.
 import { html, signal, useEffect, useRef, useSignal } from "../../vendor/ui.js";
 import * as files from "../state/files.js";
+import { forgetKeyboard, moved } from "../state/layout.js";
 import { sync } from "../state/storage.js";
 import * as bench from "../state/workbench.js";
 import { zip } from "../zip.js";
@@ -122,6 +123,10 @@ function Sheet() {
 
       <div class="row share"><claude-share hidden><button type="button" class="button small">Share this page</button></claude-share>
         <claude-comment hidden><button type="button" class="button small">Comments</button></claude-comment></div>
+
+      ${moved.value && html`<h3>The row of keys</h3>
+        <p class="note">You moved the one above the keyboard. If it's out of reach now, put it back.</p>
+        <div class="row"><button type="button" class="button small" onClick=${forgetKeyboard}>Put it back</button></div>`}
 
       ${mine.length > 0 && html`<h3>Kept on this device</h3><ul class="own">${mine.map(([path, content]) => html`<li>
         <${Icon} name="file" size=${18} /><span>${path}</span><small>${size(content)}</small>

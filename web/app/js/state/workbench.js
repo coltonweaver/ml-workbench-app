@@ -3,12 +3,13 @@
 import { batch, computed, signal } from "../../vendor/ui.js";
 import { Python } from "../python/client.js";
 import { index } from "./course.js";
+import { remembered } from "./device.js";
 import * as files from "./files.js";
 import { coding, columns, go, home, pose, reading } from "./layout.js";
 import * as progress from "./progress.js";
 import * as review from "./review.js";
 import { Run, clear, perform, runs, show } from "./runs.js";
-import { document, flush, remembered } from "./storage.js";
+import { document, flush } from "./storage.js";
 
 /** @type {ReturnType<typeof index>} */
 export let course;

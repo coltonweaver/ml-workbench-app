@@ -1,5 +1,6 @@
 // The page's side of Python: one worker, one request at a time.
 import { signal } from "../../vendor/ui.js";
+import { shelf } from "./files.js";
 
 /**
  * @typedef {{ phase: "loading", loaded: number, total: number }
@@ -19,6 +20,9 @@ export class Python {
   #next = 1;
   #files;
   #onFiles;
+  // Held on to, since a private window in Safari forgets what the worker kept
+  // as soon as nobody has it open.
+  #shelf = shelf();
 
   /**
    * @param {() => Promise<Record<string, string | Uint8Array>>} files what the workspace should hold at a start

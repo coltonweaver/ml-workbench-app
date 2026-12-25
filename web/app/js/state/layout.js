@@ -8,7 +8,7 @@
 // Opening or closing the phone changes only which pages show. Each stays where
 // it was, with its scroll position, cursor and half-typed answer.
 import { computed, signal } from "../../vendor/ui.js";
-import { remembered } from "./storage.js";
+import { remembered } from "./device.js";
 
 /** Nothing you tap sits closer to the hinge than half of this. */
 export const GUTTER = 40;
@@ -60,7 +60,7 @@ const update = () => {
 };
 window.addEventListener("resize", update);
 // The event can come before the last size of an unfolding; this can't.
-new ResizeObserver(update).observe(document.documentElement);
+new ResizeObserver(() => requestAnimationFrame(update)).observe(document.documentElement);
 window.viewport?.addEventListener?.("segmentschange", update);
 navigator.devicePosture?.addEventListener("change", update);
 TOUCH.addEventListener("change", () => (touch.value = TOUCH.matches));
@@ -122,9 +122,10 @@ export function setSplit(at) {
 // Typing. iOS slides its keyboard over the page without telling a page in a
 // frame, so the editor moves into the part that stays clear: the visual
 // viewport where it says so, else a share of the height that fits the pose.
-// The key row can be dragged to sit exactly on the keyboard.
+// That's a guess on the safe side, since the page can have a title bar above
+// it. The key row can be dragged down to sit right on the keyboard.
 
-const KEYBOARD_TOP = { fold: 0.41, rail: 0.4, book: 0.42, stand: 0.58 };
+const KEYBOARD_TOP = { fold: 0.36, rail: 0.36, book: 0.37, stand: 0.54 };
 const tops = remembered("keyboard", {});
 window.visualViewport?.addEventListener("resize", () => {
   const { height, offsetTop } = window.visualViewport;
@@ -138,3 +139,7 @@ export function setKeyboardTop(at) {
   const { pose, height } = screen.peek();
   tops.value = { ...tops.peek(), [pose]: Math.min(0.95, Math.max(0.25, at / height)) };
 }
+/** Whether the key row still sits where it was guessed to fit. */
+export const guessed = computed(() => seen.value === null && !tops.value[pose.value]);
+export const moved = computed(() => Object.keys(tops.value).length > 0);
+export const forgetKeyboard = () => (tops.value = {});

@@ -1,6 +1,6 @@
 // The frame around the pages: bars, dock or rail, the line at the hinge.
 import { html, signal, useRef } from "../../vendor/ui.js";
-import { coding, go, home, keyboardTop, pose, reading, screen, setSplit, split, typing, visible } from "../state/layout.js";
+import { coding, go, guessed, home, keyboardTop, pose, reading, screen, setSplit, split, typing, visible } from "../state/layout.js";
 import * as bench from "../state/workbench.js";
 import { CodePage, openFile, path } from "./code.js";
 import { Confetti } from "./confetti.js";
@@ -25,6 +25,7 @@ export function App() {
     ${page("output", html`<${OutputPage} />`)}
     ${page("tutor", html`<${TutorPage} />`)}
     ${page("code", html`<${CodePage} />`)}
+    ${typing.value && guessed.value && html`<p class="fit">Drag the bar on the left down to meet your keyboard.</p>`}
     <${Hinge} />
     <${Dock} />
     <${Menu} />

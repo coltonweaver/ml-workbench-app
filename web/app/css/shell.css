@@ -50,6 +50,10 @@
 .app[data-typing="true"][data-pose="rail"] > .page:not([data-page="code"]) { display: none; }
 .app[data-typing="true"][data-pose="book"] { grid-template: "page-1 hinge page-2" minmax(0, 1fr) / calc(var(--split) - 20px) 40px minmax(0, 1fr); }
 
+/* Under the key row, so it only shows if the keyboard starts further down. */
+.fit { position: fixed; top: calc(var(--clear) + 10px); inset-inline: 0; padding: 0 16px; text-align: center; font-size: 14px; color: var(--ink-2); }
+[data-pose="book"] > .fit { left: calc(var(--split) + 20px); }
+
 /* Bars */
 .bar {
   display: flex;

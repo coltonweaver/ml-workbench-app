@@ -72,7 +72,7 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
 .chart .tangent { stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
 .map { position: relative; }
 .map canvas { display: block; border-radius: 6px; }
-.map svg { position: absolute; top: 0; overflow: visible; touch-action: none; }
+.map svg { position: absolute; top: 0; overflow: visible; touch-action: pan-y; }
 .map .tick, .embedding .tick, .scroller .tick { font: 13px var(--sans); fill: var(--ink-2); font-variant-numeric: tabular-nums; }
 .walk, .walk-edge { fill: none; stroke-linejoin: round; stroke-linecap: round; }
 .walk { stroke: var(--s1); stroke-width: 2; }
@@ -94,8 +94,8 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
 /* Heatmaps */
 .cells { display: block; image-rendering: pixelated; image-rendering: crisp-edges; image-rendering: pixelated; }
 .heat { position: relative; }
-.heat-map { position: relative; touch-action: none; cursor: crosshair; }
-.scroller .heat-map { touch-action: pan-x; }
+.heat-map { position: relative; touch-action: pan-y; cursor: crosshair; }
+.scroller .heat-map { touch-action: pan-x pan-y; }
 .cursor { position: absolute; border: 2px solid var(--ink); outline: 1.5px solid var(--surface); border-radius: 2px; pointer-events: none; min-width: 5px; min-height: 5px; }
 .heat-column, .heat-row { position: absolute; font: 13px/1 var(--mono); color: var(--ink-2); white-space: nowrap; }
 .heat-column { top: 3px; transform: translateX(-50%); }
@@ -103,7 +103,7 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
 .heat [data-on="true"] { color: var(--ink); font-weight: 600; }
 .cell-number { position: absolute; display: grid; place-items: center; font: 13px var(--sans); font-variant-numeric: tabular-nums; pointer-events: none; }
 
-.embedding { display: block; touch-action: none; overflow: visible; }
+.embedding { display: block; touch-action: pan-y; overflow: visible; }
 .embedding .grid, .scroller .grid { stroke: var(--line); }
 .embedding .dot, .part .dot { stroke: var(--surface); stroke-width: 2; }
 .embedding .dot[data-on="true"] { stroke: var(--ink); }

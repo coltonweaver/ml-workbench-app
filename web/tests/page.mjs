@@ -395,6 +395,7 @@ scenarios["completions, the key row and numbers that turn"] = async (phone) => {
   assert.match(await phone.code(), /rate = 0\.15\n/);
 
   // The row can be moved to where this phone's keyboard starts.
+  await page.locator(".fit").waitFor();
   const before = (await page.locator(".keys").boundingBox()).y;
   const grip = await page.locator(".grip").boundingBox();
   await page.mouse.move(grip.x + 12, grip.y + 20);
@@ -402,6 +403,7 @@ scenarios["completions, the key row and numbers that turn"] = async (phone) => {
   await page.mouse.move(grip.x + 12, grip.y + 60, { steps: 4 });
   await page.mouse.up();
   assert.ok(Math.abs((await page.locator(".keys").boundingBox()).y - before - 40) < 3);
+  assert.equal(await page.locator(".fit").count(), 0, "no more advice about it");
 
   // And in an example, turning a number runs it again.
   await phone.tap(".key[aria-label='Hide the keyboard']");
@@ -416,6 +418,13 @@ scenarios["completions, the key row and numbers that turn"] = async (phone) => {
   await phone.sees("turned");
   await phone.tap(example.getByRole("button", { name: "Reset" }));
   assert.match(await example.locator(".code").innerText(), /slope\(cost, 10\)/);
+
+  await phone.tap(phone.button("Files"));
+  await phone.tap(phone.button("Put it back"));
+  await phone.tap(phone.button("Close"));
+  await phone.go("Code");
+  await phone.tap(page.locator(".editor .cm-line").first());
+  assert.ok(Math.abs((await page.locator(".keys").boundingBox()).y - before) < 3);
 };
 scenarios["completions, the key row and numbers that turn"].saved = { ...inLesson("1.1", { coding: true }), progress: predicted };
 
@@ -588,6 +597,43 @@ Object.assign(scenarios["Python that doesn't arrive"], {
   saved: { ...inLesson("1.1", { coding: true }), progress: predicted },
   before: (page) => page.route("**/rt/site.json", (route) => route.abort()),
 });
+
+// When Safari quits, it clears what a page in a frame has stored, but not its
+// caches. And whatever the browser, Python is only downloaded once.
+scenarios["a second visit, after Safari has quit"] = async (phone) => {
+  const { page, context } = phone;
+  let bytes = 0;
+  context.on("response", (response) => (bytes += response.url().startsWith(server.url) ? Number(response.headers()["content-length"]) : 0));
+  const downloaded = () => {
+    const megabytes = bytes / 1e6;
+    bytes = 0;
+    return megabytes;
+  };
+  await phone.tap(".continue");
+  await phone.predict("3");
+  await phone.go("Code");
+  await phone.ready();
+  assert.ok(downloaded() > 25);
+  await phone.code("open('notes.txt', 'w').write('kept')\nprint('written')\n");
+  await phone.run();
+  await page.getByText("written").first().waitFor();
+  await phone.code("while True:\n    pass\n");
+  await phone.tap(".dock-run");
+  await phone.tap(phone.button("Stop"));
+  await phone.ready();
+  assert.ok(downloaded() < 0.1);
+  await page.waitForTimeout(600); // typing is saved when it pauses
+
+  await context.addInitScript(() => localStorage.clear());
+  await page.reload();
+  await page.locator('.app[data-pages="code"]').waitFor();
+  assert.equal(await phone.code(), "while True:\n    pass\n");
+  await phone.ready();
+  assert.ok(downloaded() < 2);
+  await phone.code("print(open('notes.txt').read())\n");
+  await phone.run();
+  await page.getByText("kept", { exact: true }).first().waitFor();
+};
 
 scenarios["a second file"] = async (phone) => {
   const { page } = phone;
