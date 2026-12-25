@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { describe } from "../app/js/state/context.js";
 import { index } from "../app/js/state/course.js";
 import * as progress from "../app/js/state/progress.js";
 import * as review from "../app/js/state/review.js";
@@ -79,7 +80,12 @@ const cases = Array.from({ length: 250 }, (_, i) => {
   const lessons = Array.from({ length: 1 + int(8) }, () => pick(course.lessons.slice(0, 12 + int(49))));
   const session = start + DAY * (1 + int(3)) + int(DAY);
   // Some histories happen before the session, some during it.
-  return { progress: progress.EMPTY, session: at(session), steps: steps(lessons, start + int(3 * DAY), i % 60) };
+  // And the learner asks the tutor about one of the lessons.
+  const asked = {
+    lesson: pick(lessons).id, code: pick(["x = 1\n", "def f():\n    return 'é…'\n", "#".repeat(20_010)]),
+    problem: pick([null, "AssertionError: 3 != 4", "E ".repeat(4000)]), tensor: pick([null, { mean: 0.25, name: "values", shape: [2, 3] }]), // in order, as Python writes it
+  };
+  return { progress: progress.EMPTY, session: at(session), steps: steps(lessons, start + int(3 * DAY), i % 60), asked };
 });
 
 const python = spawnSync("python3", [here("state_reference.py").pathname], {
@@ -114,6 +120,12 @@ cases.forEach((c, i) => {
   assert.ok(near(got.hitRate, want.score.hit_rate));
   assert.deepEqual(got.buckets.map((b) => [b.confidence, b.count]), want.score.buckets.map((b) => [b.confidence, b.count]));
   assert.deepEqual(got.history.map((h) => h.lesson), want.score.history.map((h) => h.lesson));
+
+  // The tutor hears the same about it, but for wording that only fits the Mac.
+  const { lesson: id, ...asked } = c.asked;
+  const { predict, ...text } = want.lesson;
+  const lesson = { ...course.byId.get(id), ...text, predict: { ...course.byId.get(id).predict, prompt: predict.prompt } };
+  assert.equal(describe({ lesson, progress: record, ...asked }), want.context.replace("prediction: 1e3", "prediction: 1000"), `case ${i}: the tutor's context for ${id}`);
 
   // A record survives the trip through JSON, and merging is safe in any order.
   const back = progress.read(JSON.parse(JSON.stringify(record)), course);

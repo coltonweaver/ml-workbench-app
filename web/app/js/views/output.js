@@ -1,17 +1,17 @@
 // Everything that ran this visit, newest first, and a place to try a line.
 import { html, useSignal } from "../../vendor/ui.js";
-import { visible } from "../state/layout.js";
+import { pose, visible } from "../state/layout.js";
 import { runs } from "../state/runs.js";
 import * as bench from "../state/workbench.js";
 import { SmallEditor } from "./example.js";
 import { Icon } from "./icons.js";
-import { Parts, PassedNote, Status } from "./run.js";
+import { CheckButton, Parts, PassedNote, Status } from "./run.js";
 
 const OPEN = 3; // newer runs show their output, older ones wait for a tap
 
 const TITLES = {
-  file: (run) => html`<code>${run.title}</code>`,
-  check: () => "Hidden tests",
+  file: (run) => html`<code>${run.title.split("/").at(-1)}</code>`,
+  check: () => "Check",
   rerun: (run) => run.title,
 };
 
@@ -33,7 +33,8 @@ export function OutputPage() {
   const shown = visible.value.has("output");
   return html`<div class="output-page">
     <div class="feed">
-      <header class="page-head"><h1>Output</h1>
+      <header class="page-head"><h1>Output</h1><span class="spring" />
+        ${pose.value === "rail" && bench.lesson.value && html`<${CheckButton} />`}
         ${list.length > 0 && html`<button type="button" class="button small quiet" disabled=${Boolean(bench.python.busy.value)} onClick=${bench.clearOutput}>Clear</button>`}
       </header>
       ${!list.length && html`<p class="empty">What your code prints, draws and gets wrong shows up here. Run your file, or an example in the lesson.</p>`}

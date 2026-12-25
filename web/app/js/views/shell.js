@@ -4,11 +4,12 @@ import { coding, go, home, keyboardTop, pose, reading, screen, setSplit, split, 
 import * as bench from "../state/workbench.js";
 import { CodePage, openFile, path } from "./code.js";
 import { Confetti } from "./confetti.js";
-import { Menu, menu } from "./files.js";
+import { Menu, More } from "./files.js";
 import { HomePage } from "./home.js";
 import { Icon } from "./icons.js";
 import { LessonPage } from "./lesson.js";
 import { OutputPage } from "./output.js";
+import { CheckButton } from "./run.js";
 import { TutorPage } from "./tutor.js";
 
 const READING = [["lesson", "Lesson"], ["output", "Output"], ["tutor", "Tutor"]];
@@ -32,7 +33,6 @@ export function App() {
 }
 
 const Contents = () => html`<button type="button" class="button icon-only quiet" aria-label="All lessons" onClick=${() => go("home")}><${Icon} name="contents" /></button>`;
-const More = () => html`<button type="button" class="button icon-only quiet" aria-label="Files" onClick=${() => (menu.value = true)}><${Icon} name="more" /></button>`;
 
 function Bars() {
   const lesson = bench.lesson.value;
@@ -46,7 +46,7 @@ function Bars() {
   return html`
     <header class="bar" data-side="reading"><${Contents} />
       <div class="tabs" role="tablist" aria-label="Reading side">${READING.map(([name, label]) => html`<button type="button" role="tab"
-        aria-selected=${reading.value === name} onClick=${() => go(name)}><${Icon} name=${name} size=${20} /><span>${label}</span></button>`)}</div></header>
+        aria-selected=${reading.value === name} onClick=${() => go(name)}>${pose.value === "book" && html`<${Icon} name=${name} size=${20} />`}<span>${label}</span></button>`)}</div></header>
     <header class="bar" data-side="code"><${FileName} lesson=${lesson} /><${CheckButton} /><${RunButton} /><${More} /></header>`;
 }
 
@@ -57,13 +57,6 @@ function FileName({ lesson }) {
     aria-selected=${path.value === file} onClick=${() => (openFile.value = file)}><code>${file.split("/").at(-1)}</code></button>`)}</div>`;
 }
 
-function CheckButton() {
-  const busy = Boolean(bench.python.busy.value);
-  const locked = bench.locked.value;
-  return html`<button type="button" class="button small" disabled=${locked || busy} onClick=${bench.check}>
-    <${Icon} name="check" size=${18} />Check</button>`;
-}
-
 /** What the Run button says and does now. */
 function runState() {
   const status = bench.python.status.value;
@@ -71,7 +64,7 @@ function runState() {
   if (status.phase === "failed") return { icon: "again", label: "Reload", act: () => bench.python.start(), share: null };
   if (bench.locked.value) return { icon: "lock", label: "Predict first", act: bench.toPrediction, share };
   if (bench.python.busy.value) return { icon: "stop", label: "Stop", act: bench.stop, share };
-  return { icon: "play", label: share === null ? "Run" : `${Math.round(share * 100)}%`, act: bench.runFile, share };
+  return { icon: "play", label: "Run", act: bench.runFile, share };
 }
 
 function RunButton() {

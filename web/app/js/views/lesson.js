@@ -3,12 +3,13 @@
 import { html, useEffect, useMemo, useRef } from "../../vendor/ui.js";
 import { Blocks, parse } from "../markdown.js";
 import { neighbor } from "../state/course.js";
-import { go, single, visible } from "../state/layout.js";
+import { go, pose, single, visible } from "../state/layout.js";
 import * as progress from "../state/progress.js";
 import { CONFIDENCE, conceptName } from "../state/review.js";
 import { remembered } from "../state/storage.js";
 import * as bench from "../state/workbench.js";
 import { Code, Example } from "./example.js";
+import { More } from "./files.js";
 import { Icon } from "./icons.js";
 import { AnswerField, Confidence, Prompt, Verdict } from "./problem.js";
 import { Report, Status, tally } from "./run.js";
@@ -45,10 +46,12 @@ function Lesson({ lesson }) {
 
   // Back to where the reader was; a new lesson starts at the top.
   const shown = visible.value.has("lesson");
+  const placed = useRef(false);
   useEffect(() => {
     if (!shown) return undefined;
     const scroller = page.current.parentElement;
-    if (!scroller.scrollTop) scroller.scrollTop = places.peek()[lesson.id] ?? 0;
+    if (!placed.current || !scroller.scrollTop) scroller.scrollTop = places.peek()[lesson.id] ?? 0;
+    placed.current = true;
     let timer = 0;
     const note = () => {
       clearTimeout(timer);
@@ -74,6 +77,7 @@ function Lesson({ lesson }) {
     <header>
       <p class="kicker">Lesson ${lesson.id}</p>
       <h1>${lesson.title}</h1>
+      ${pose.value === "rail" && html`<${More} />`}
     </header>
     <${Track} page=${page} />
     <section data-stage="read"><${Section} source=${lesson.hook} examples=${examples} /></section>

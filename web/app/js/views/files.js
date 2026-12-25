@@ -1,4 +1,4 @@
-// The sheet behind the "more" button: this lesson's file, files of the
+// The sheet behind the "more" button: this lesson's files, files of the
 // learner's own, the record from the Mac, and a copy of everything.
 import { html, signal, useEffect, useRef, useSignal } from "../../vendor/ui.js";
 import * as files from "../state/files.js";
@@ -7,7 +7,7 @@ import * as bench from "../state/workbench.js";
 import { zip } from "../zip.js";
 import { Icon } from "./icons.js";
 
-export const menu = signal(false);
+const open = signal(false);
 const downloads = signal(null);
 window.claude?.use("downloads").then((found) => (downloads.value = found));
 
@@ -49,18 +49,38 @@ async function add(list) {
   return said.join(" ");
 }
 
-export function Menu() {
-  if (!menu.value) return null;
-  return html`<${Sheet} />`;
+export const More = () => html`<button type="button" class="button icon-only quiet" aria-label="Files" onClick=${() => (open.value = true)}><${Icon} name="more" /></button>`;
+
+export const Menu = () => open.value && html`<${Sheet} />`;
+
+/** One of the lesson's files, and a way back to how it began. */
+function LessonFile({ path, say }) {
+  const sure = useSignal(false);
+  const restart = () => {
+    files.restart(path);
+    sure.value = false;
+    say(`${path} is back to its start.`);
+  };
+  const swap = () => {
+    files.swap(path);
+    say("Swapped. The one that was here is kept in its place.");
+  };
+  return html`<h3><code>${path}</code></h3>
+    ${sure.value
+      ? html`<p>This puts back the file the lesson starts with. Your version stays here until you swap or replace it.</p>
+        <div class="row"><button type="button" class="button accent small" onClick=${restart}>Start it over</button>
+          <button type="button" class="button small quiet" onClick=${() => (sure.value = false)}>Cancel</button></div>`
+      : html`<div class="row"><button type="button" class="button small" disabled=${!files.edited(path)} onClick=${() => (sure.value = true)}>
+          <${Icon} name="again" size=${18} />Start this file over</button>
+        ${files.kept.value[path] && html`<button type="button" class="button small" onClick=${swap}>Swap with your other version</button>`}</div>`}`;
 }
 
 function Sheet() {
   const sheet = useRef();
   const picker = useRef();
   const said = useSignal(null);
-  const sure = useSignal(false);
   const lesson = bench.lesson.value;
-  const close = () => (menu.value = false);
+  const close = () => (open.value = false);
   useEffect(() => {
     const before = document.activeElement;
     sheet.current.focus();
@@ -87,20 +107,8 @@ function Sheet() {
       <header><h2>Files</h2><button type="button" class="button icon-only quiet" aria-label="Close" onClick=${close}><${Icon} name="cross" /></button></header>
       <p class="note">${SAVED[sync.value]}</p>
 
-      ${lesson && html`<h3><code>${lesson.file}</code></h3>
-        ${sure.value
-          ? html`<p>This puts back the file the lesson starts with. Your version stays here until you swap or replace it.</p>
-            <div class="row"><button type="button" class="button accent small" onClick=${() => {
-              files.restart(lesson.file);
-              sure.value = false;
-              said.value = `${lesson.file} is back to its start.`;
-            }}>Start it over</button><button type="button" class="button small quiet" onClick=${() => (sure.value = false)}>Cancel</button></div>`
-          : html`<div class="row"><button type="button" class="button small" disabled=${!files.edited(lesson.file)} onClick=${() => (sure.value = true)}>
-              <${Icon} name="again" size=${18} />Start this file over</button>
-            ${files.kept.value[lesson.file] && html`<button type="button" class="button small" onClick=${() => {
-              files.swap(lesson.file);
-              said.value = "Swapped. The one that was here is kept in its place.";
-            }}>Swap with your other version</button>`}</div>`}`}
+      ${lesson && [lesson.file, ...lesson.also.map((f) => f.path)].map((path) =>
+        html`<${LessonFile} key=${path} path=${path} say=${(text) => (said.value = text)} />`)}
 
       <h3>Bring files in</h3>
       <p class="note">A text to train on, your .py files, or the Mac app's progress.json from ~/ml-workbench.</p>
@@ -111,6 +119,9 @@ function Sheet() {
       <div class="row"><button type="button" class="button small" onClick=${() => picker.current.click()}><${Icon} name="add" size=${18} />Add files</button>
         ${downloads.value && html`<button type="button" class="button small" onClick=${save}><${Icon} name="save" size=${18} />Save a copy of everything</button>`}</div>
       ${said.value && html`<p class="note" role="status">${said.value}</p>`}
+
+      <div class="row share"><claude-share hidden><button type="button" class="button small">Share this page</button></claude-share>
+        <claude-comment hidden><button type="button" class="button small">Comments</button></claude-comment></div>
 
       ${mine.length > 0 && html`<h3>Kept on this device</h3><ul class="own">${mine.map(([path, content]) => html`<li>
         <${Icon} name="file" size=${18} /><span>${path}</span><small>${size(content)}</small>

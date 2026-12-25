@@ -8,7 +8,7 @@ import { Calibration, RunningScore } from "./charts.js";
 import { Code } from "./example.js";
 import { Icon, Mark } from "./icons.js";
 import { AnswerField, Prompt, Verdict } from "./problem.js";
-import { menu } from "./files.js";
+import { More } from "./files.js";
 
 const greeting = (hour) => (hour < 5 ? "Up late" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening");
 
@@ -19,7 +19,7 @@ export function HomePage() {
     <div class="front">
       <header class="greeting">
         <div class="brand"><${Mark} size=${30} /><span class="spring" />
-          <button type="button" class="button icon-only quiet" aria-label="Files and settings" onClick=${() => (menu.value = true)}><${Icon} name="more" /></button></div>
+          <${More} /></div>
         <h1>${greeting(new Date().getHours())}</h1>
         ${passed ? html`<p>${passed} of ${lessons.length} lessons passed</p>
           <div class="meter" role="img" aria-label=${`${passed} of ${lessons.length}`}><span style=${`width:${(100 * passed) / lessons.length}%`} /></div>`

@@ -71,8 +71,8 @@ const errors = StateField.define({
     return transaction.docChanged ? null : line;
   },
   provide: (field) => [
-    EditorView.decorations.from(field, (line) => (state) =>
-      (line && line <= state.doc.lines ? Decoration.set(errorLine.range(state.doc.line(line).from)) : Decoration.none)),
+    EditorView.decorations.from(field, (line) => ({ state: { doc } }) =>
+      (line && line <= doc.lines ? Decoration.set(errorLine.range(doc.line(line).from)) : Decoration.none)),
     gutterLineClass.compute([field, "doc"], (state) => {
       const line = state.field(field);
       const at = line && line <= state.doc.lines ? state.doc.line(line).from : null;
@@ -129,7 +129,7 @@ export function createEditor(parent, options) {
     doc: text, extensions: [extensions, path.endsWith(".md") ? EditorView.contentAttributes.of(forProse) : forPython],
   });
   const view = new EditorView({ parent, state: fresh("", "") });
-  const states = new Map(); // each file keeps its cursor and its undo history
+  const states = new Map(); // each file keeps its cursor, its undo history and its place on the page
   let open = null;
 
   return {
@@ -140,9 +140,12 @@ export function createEditor(parent, options) {
     /** Shows a file, or brings in a newer version of the one that's open. */
     show(path, text) {
       if (path !== open) {
-        if (open !== null) states.set(open, view.state);
+        if (open !== null) states.set(open, { state: view.state, scroll: view.scrollSnapshot() });
         open = path;
-        view.setState(states.get(path) ?? fresh(path, text));
+        const before = states.get(path);
+        view.setState(before?.state ?? fresh(path, text));
+        if (before) view.dispatch({ effects: before.scroll });
+        else view.scrollDOM.scrollTop = 0;
       }
       const { doc } = view.state;
       const now = doc.toString();

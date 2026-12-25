@@ -1,5 +1,6 @@
 // A lesson passed.
 import { html, useEffect, useRef } from "../../vendor/ui.js";
+import { css, rgb } from "../instruments/kit.js";
 import { celebrating } from "../state/workbench.js";
 
 const PIECES = 90;
@@ -19,8 +20,7 @@ export function Confetti() {
     canvas.current.width = width * scale;
     canvas.current.height = height * scale;
     const pen = canvas.current.getContext("2d");
-    const style = getComputedStyle(canvas.current);
-    const colors = ["--accent", "--blue", "--check", "--explain", "--predict"].map((name) => style.getPropertyValue(name));
+    const colors = ["--accent", "--blue", "--check", "--explain", "--predict"].map((name) => css(rgb(name)));
     const pieces = Array.from({ length: PIECES }, (_, i) => ({
       x: width * (0.2 + 0.6 * Math.random()), y: -20 - 60 * Math.random(),
       dx: 90 * (Math.random() - 0.5), dy: height * (0.35 + 0.35 * Math.random()),

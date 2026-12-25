@@ -10,9 +10,31 @@ const post = (message) => self.postMessage(message);
 let loaded = 0;
 let total = 0;
 
+const fetchPlain = self.fetch.bind(self);
+
+function count(bytes) {
+  loaded += bytes;
+  if (total) post({ type: "progress", loaded, total });
+}
+
+// Pyodide fetches its engine, a third of the download, on its own. Let it, but
+// count along.
+self.fetch = async (resource, options) => {
+  const response = await fetchPlain(resource, { ...options, cache: "force-cache" });
+  if (!response.ok || !String(resource.url ?? resource).endsWith(".wasm")) return response;
+  const { status, headers } = response;
+  const counted = response.body.pipeThrough(new TransformStream({
+    transform(chunk, controller) {
+      count(chunk.length);
+      controller.enqueue(chunk);
+    },
+  }));
+  return new Response(counted, { status, headers });
+};
+
 async function read(path) {
   // A restart after Stop reads everything again, from the browser's cache.
-  const response = await fetch(new URL(path, RT), { cache: "force-cache" });
+  const response = await fetchPlain(new URL(path, RT), { cache: "force-cache" });
   if (!response.ok) throw new Error(`${path}: the server answered ${response.status}`);
   const chunks = [];
   let size = 0;
@@ -21,8 +43,7 @@ async function read(path) {
     if (done) break;
     chunks.push(value);
     size += value.length;
-    loaded += value.length;
-    post({ type: "progress", loaded, total });
+    count(value.length);
   }
   const bytes = new Uint8Array(size);
   let at = 0;
@@ -39,6 +60,7 @@ async function start() {
   const began = performance.now();
   const manifest = await json("manifest.json");
   total = manifest.size;
+  const tests = json("../course/tests.json");
   const pyodide = await boot(
     {
       indexURL: RT,
@@ -51,7 +73,6 @@ async function start() {
   );
   const { FS } = pyodide;
   FS.mkdirTree(WORKSPACE);
-  const tests = json("../course/tests.json");
   pyodide.globals.set("_send", (text) => post({ type: "event", id: current, event: JSON.parse(text) }));
   pyodide.runPython(`
 import os, sys

@@ -14,6 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python"))
 from workbench_sidecar import lessons, review  # noqa: E402
+from workbench_sidecar.tutor import build_context  # noqa: E402
 
 catalog = lessons.Catalog(str(ROOT / "content"))
 for m in catalog.modules:
@@ -51,7 +52,13 @@ def main() -> None:
                 except lessons.ContentError:
                     errors.append(True)
             progress = lessons.Progress(ws)
+            asked = case["asked"]
+            detail = service.detail(asked["lesson"])
+            context = build_context(lesson=detail, code=asked["code"], problem=asked["problem"],
+                                    mistakes=progress.data["mistakes"], tensor=asked["tensor"])
             print(json.dumps({
+                "lesson": {k: detail[k] for k in ("hook", "build", "explain", "predict")},
+                "context": context,
                 "progress": progress.data,
                 "errors": errors,
                 "queue": [[c["id"], c["mistakes"], c["last_message"], c["context"] is not None]

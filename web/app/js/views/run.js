@@ -87,19 +87,26 @@ export function Parts({ run }) {
   </div>`;
 }
 
-/** What a run is doing or how it went, in a few words; `brief` leaves the error's name to what's below. */
+export function CheckButton() {
+  return html`<button type="button" class="button small" disabled=${bench.locked.value || Boolean(bench.python.busy.value)} onClick=${bench.check}>
+    <${Icon} name="check" size=${18} />Check</button>`;
+}
+
+/** What a run is doing or how it went, in a few words; `brief` leaves the details to what's below. */
 export function Status({ run, brief = false }) {
   run.version.value; // eslint-disable-line no-unused-expressions
   const status = run.status.value;
   const loading = bench.python.status.value;
   if (status === "running") {
-    const wait = loading.phase === "loading" && loading.total ? `Python is loading, ${Math.round((100 * loading.loaded) / loading.total)}%`
-      : loading.phase !== "ready" ? "Python is starting" : run.kind === "check" ? "Checking" : "Running";
+    const percent = loading.phase === "loading" && loading.total ? `${Math.round((100 * loading.loaded) / loading.total)}%` : null;
+    const wait = percent ? (brief ? percent : `Python is loading, ${percent}`)
+      : loading.phase !== "ready" ? (brief ? "Starting" : "Python is starting") : run.kind === "check" ? "Checking" : "Running";
     return html`<span class="status" data-status="running"><span class="spinner" />${wait}</span>`;
   }
   if (run.report) {
     const passed = run.report.outcome === "passed";
-    return html`<span class="status" data-status=${passed ? "ok" : "error"}><${Icon} name=${passed ? "check" : "cross"} size=${18} />${brief && !passed ? "Failing" : tally(run.report)}</span>`;
+    return html`<span class="status" data-status=${passed ? "ok" : "error"}><${Icon} name=${passed ? "check" : "cross"} size=${18} />${
+      !brief ? tally(run.report) : passed ? "Passed" : "Failing"}</span>`;
   }
   return html`<span class="status" data-status=${status}>
     ${status === "error" ? html`<${Icon} name="cross" size=${18} />${brief ? "Error" : run.error?.ename ?? "Failed"}` : status === "stopped" ? "Stopped" : `Ran in ${seconds(run.ms)}`}
@@ -108,7 +115,7 @@ export function Status({ run, brief = false }) {
 
 /** A passed lesson, wherever the learner happens to be. */
 export function PassedNote({ run }) {
-  if (!run.newlyPassed) return null;
+  if (run.status.value === "running" || !run.newlyPassed) return null;
   return html`<div class="passed-note"><p>${inline("You've passed this lesson.")}</p>
     <button type="button" class="button accent small" onClick=${() => {
       go("lesson");

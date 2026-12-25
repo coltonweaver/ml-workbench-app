@@ -37,7 +37,7 @@ def main() -> None:
 def write_sizes(path: Path) -> None:
     """Records how much the page downloads before Python is ready."""
     manifest = json.loads(path.read_text())
-    counted = [DIST / "rt" / n for n in ("stdlib.json", "site.json", *manifest["extensions"].values())]
+    counted = [DIST / "rt" / n for n in ("pyodide.asm.wasm", "stdlib.json", "site.json", *manifest["extensions"].values())]
     counted += [DIST / "course" / n for n in ("python.json", "tests.json")]
     manifest["size"] = sum(p.stat().st_size for p in counted)
     runtime.write_json(path, manifest)

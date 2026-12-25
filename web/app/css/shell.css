@@ -12,6 +12,7 @@
 
 /* Home fills the page however the phone is held. */
 .app[data-home="true"] { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.app[data-home="true"] > .page { grid-area: 1 / 1; }
 
 /* The outer screen */
 .app[data-pose="fold"][data-home="false"] { grid-template: "bar" auto "page" minmax(0, 1fr) "dock" auto / minmax(0, 1fr); }
@@ -58,6 +59,7 @@
   padding: 0 6px;
 }
 .bar[data-side="code"] { padding: 0 6px 0 14px; gap: 8px; }
+[data-pose="book"] > .bar[data-side="code"] { background: var(--code-bg); }
 [data-pose="fold"] > .bar { border-bottom: 1px solid var(--line); }
 [data-pose="stand"] > .bar { border-bottom: 1px solid var(--line); }
 [data-pose="stand"] > .bar[data-side="code"] { justify-content: flex-end; }
