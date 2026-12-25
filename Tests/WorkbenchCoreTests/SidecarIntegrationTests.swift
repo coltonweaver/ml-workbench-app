@@ -19,8 +19,12 @@ final class SidecarIntegrationTests: XCTestCase {
         let client = SidecarClient(launch: SidecarLaunch(
             uv: uv, pythonProject: project, workspace: root, content: content
         ))
+        client.onExit = { XCTFail($0.localizedDescription) }
         try client.start()
-        defer { client.shutdown() }
+        defer {
+            client.onExit = nil
+            client.shutdown()
+        }
 
         var events = client.events.makeAsyncIterator()
         func collect(until id: String) async throws -> [SidecarEvent] {
