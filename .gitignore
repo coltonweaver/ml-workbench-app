@@ -9,3 +9,7 @@ python/.venv/
 __pycache__/
 .pytest_cache/
 build/
+
+# The artifact version (web/): built output and downloaded runtime files
+web/dist/
+web/.cache/
