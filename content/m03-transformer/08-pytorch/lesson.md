@@ -15,7 +15,7 @@ predict:
     - bit-for-bit identical
     - to about 15 significant digits, but not bit-identical
     - to about 3 decimal places
-    - not closely: the frameworks compute differently
+    - "not closely: the frameworks compute differently"
   answer: 1
 mutants:
   - name: copies Linear weights untransposed
