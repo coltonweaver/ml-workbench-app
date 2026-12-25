@@ -13,3 +13,4 @@ build/
 # The artifact version (web/): built output and downloaded runtime files
 web/dist/
 web/.cache/
+web/vendor/node_modules/
