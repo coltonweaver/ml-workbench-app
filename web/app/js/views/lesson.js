@@ -112,6 +112,7 @@ function Track({ page }) {
   useEffect(() => {
     const scroller = page.current.parentElement;
     const mark = () => {
+      if (!page.current || !scroller.clientHeight) return; // on another page
       const line = scroller.getBoundingClientRect().top + 120;
       let now = "read";
       for (const section of page.current.querySelectorAll("section[data-stage]")) {
@@ -120,9 +121,14 @@ function Track({ page }) {
       if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 8 && scroller.scrollTop) now = "reflect";
       for (const step of track.current.children) step.toggleAttribute("data-now", step.dataset.stage === now);
     };
-    mark();
     scroller.addEventListener("scroll", mark, { passive: true });
-    return () => scroller.removeEventListener("scroll", mark);
+    // Also at the start, back from another page, and when the phone is opened.
+    const observer = new ResizeObserver(() => requestAnimationFrame(mark));
+    observer.observe(page.current);
+    return () => {
+      observer.disconnect();
+      scroller.removeEventListener("scroll", mark);
+    };
   }, []);
   return html`<nav class="track" aria-label="Steps of this lesson" ref=${track}>
     ${STAGES.map(([stage, label]) => html`<button type="button" data-stage=${stage} data-done=${done[stage]}

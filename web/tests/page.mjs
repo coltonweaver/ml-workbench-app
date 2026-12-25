@@ -17,10 +17,11 @@ import { look } from "./look.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 
-// What Safari leaves a page on an iPhone Duo, and the whole screen.
+// What Safari leaves a page on an iPhone Duo, less the 48 px bar that Claude
+// puts above an artifact, and the whole screen.
 const SIZES = {
-  folded: [382, 580], "folded, whole screen": [466, 678], sideways: [678, 340],
-  open: [951, 543], "open, whole screen": [951, 669], standing: [669, 825], "standing, whole screen": [669, 951],
+  folded: [382, 532], "folded, whole screen": [466, 678], sideways: [678, 292],
+  open: [951, 495], "open, whole screen": [951, 669], standing: [669, 777], "standing, whole screen": [669, 951],
 };
 const POSES = { folded: "fold", sideways: "rail", open: "book", standing: "stand" };
 

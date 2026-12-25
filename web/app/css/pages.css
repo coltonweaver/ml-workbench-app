@@ -241,4 +241,4 @@
 .key-strip .chip { min-height: 40px; }
 .turner { flex: none; display: flex; align-items: center; gap: 4px; height: 40px; padding: 0 8px; border-radius: 20px; border: 1px solid var(--accent); color: var(--py-number); font: 16px/1 var(--mono); touch-action: none; cursor: ew-resize; }
 .turner .icon { color: var(--accent); }
-[data-pose="rail"] .code-page .cm-content { padding-block: 4px 24px; }
+[data-pose="rail"] .code-page .cm-content { padding-bottom: 24px; }

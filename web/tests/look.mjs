@@ -1,13 +1,13 @@
 // What a person would trip over in the page as it stands: something that
 // scrolls sideways, a target too small for a finger, text too small or too
-// faint to read, Markdown that wasn't rendered.
+// faint to read, Markdown that wasn't rendered, a mark left in the wrong place.
 
 /**
  * Runs in the page.
  * @param {{ only?: string[], everything?: boolean }} [options] `everything` also looks outside the visible part
  * @returns {string[]} one line per problem
  */
-export function look({ only = ["sideways", "fingers", "small", "faint", "markdown"], everything = false } = {}) {
+export function look({ only = ["sideways", "fingers", "small", "faint", "markdown", "stale"], everything = false } = {}) {
   const found = new Set();
   const name = (el) => {
     const words = (el.getAttribute("aria-label") ?? el.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
@@ -115,6 +115,21 @@ export function look({ only = ["sideways", "fingers", "small", "faint", "markdow
       const size = parseFloat(style.fontSize);
       const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
       if (ratio < (large ? 3 : 4.5) - 0.05) found.add(`${name(el)} has a contrast of ${ratio.toFixed(2)}`);
+    }
+  }
+
+  if (only.includes("stale")) {
+    for (const editor of root.querySelectorAll(".cm-editor")) {
+      const line = editor.querySelector(".cm-line");
+      const number = [...editor.querySelectorAll(".cm-lineNumbers .cm-gutterElement")].find((el) => el.offsetHeight);
+      if (!number || !shown(line)) continue;
+      const off = number.getBoundingClientRect().top - line.getBoundingClientRect().top;
+      if (Math.abs(off) > 1) found.add(`the line numbers are ${off}px below their lines`);
+    }
+    const page = root.querySelector(".page:has(.track)");
+    if (page && shown(page) && !page.scrollTop) {
+      const now = page.querySelector(".track [data-now]")?.dataset.stage;
+      if (now !== "read") found.add(`the lesson is at its top, but marked as "${now}"`);
     }
   }
   return [...found];
