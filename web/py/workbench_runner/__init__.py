@@ -12,6 +12,6 @@ except ImportError:
 
 from .checks import check
 from .completion import complete
-from .session import changed, execute, rerun, reset, run_file, run_snippet
+from .session import changed, columns, execute, rerun, reset, run_file, run_snippet
 
-__all__ = ["changed", "check", "complete", "execute", "rerun", "reset", "run_file", "run_snippet"]
+__all__ = ["changed", "check", "columns", "complete", "execute", "rerun", "reset", "run_file", "run_snippet"]

@@ -1,0 +1,211 @@
+/* Colors, type and the small parts every page uses. */
+
+@font-face {
+  font-family: "Workbench Mono";
+  src: url("../vendor/mono-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Workbench Mono";
+  src: url("../vendor/mono-600.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#faf9f5, #262624);
+  --side: light-dark(#f3f1ea, #1f1e1d);
+  --surface: light-dark(#ffffff, #30302e);
+  --well: light-dark(#f5f4ef, #1f1e1d);
+  --line: light-dark(#e4e1d7, #3d3d3a);
+  --ink: light-dark(#141413, #f5f4ee);
+  --ink-2: light-dark(#6e6d66, #a6a39a);
+  --select: light-dark(#e8e5da, #3a3a37);
+  --hover: light-dark(#eeebe2, #2e2e2c);
+
+  --accent: light-dark(#c6613f, #d97757);
+  --accent-fill: light-dark(#b95532, #d97757);
+  --on-accent: light-dark(#ffffff, #1f1e1d);
+  --accent-ink: light-dark(#a94a2a, #e08a6b);
+  --blue: light-dark(#2a78d6, #3987e5);
+  --pass: light-dark(#3f7a30, #8cc47a);
+  --warn: light-dark(#8f5c0c, #e0a84e);
+  --fail: light-dark(#b23a30, #f08a80);
+
+  /* The steps of a lesson */
+  --read: light-dark(#4f7fb0, #6a9bcc);
+  --predict: light-dark(#8a6bbe, #a88bd6);
+  --build: var(--accent);
+  --check: light-dark(#5f7f47, #8faa70);
+  --explain: light-dark(#a9832f, #d4b06a);
+  --stretch: light-dark(#3f8a82, #6bb3a9);
+
+  /* Python */
+  --code-ink: light-dark(#29261b, #e8e6de);
+  --code-bg: light-dark(#ffffff, #1f1e1d);
+  --code-line: light-dark(#f7f5ee, #292826);
+  --code-select: light-dark(#f3dacd, #4d372c);
+  --code-gutter: light-dark(#97948a, #75736b);
+  --py-keyword: light-dark(#ad3da4, #fc5fa3);
+  --py-builtin: light-dark(#6c36a9, #ae78ef);
+  --py-number: light-dark(#1c00cf, #d0bf69);
+  --py-string: light-dark(#c41a16, #fc6a5d);
+  --py-comment: light-dark(#66717c, #7f8c98);
+  --py-decorator: light-dark(#815f03, #fd8f3f);
+  --py-definition: light-dark(#0f68a0, #41a1c0);
+  --py-type: light-dark(#0b4f79, #5dd8ff);
+  --py-call: light-dark(#326d74, #67b7a4);
+
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --serif: ui-serif, "New York", "Iowan Old Style", Charter, Georgia, serif;
+  --mono: "Workbench Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --gutter: 20px;
+  --radius: 14px;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+*, ::before, ::after { box-sizing: border-box; min-width: 0; }
+
+html, body { height: 100%; margin: 0; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 17px/1.55 var(--sans);
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1, h2, h3, h4 { margin: 0; font-family: var(--serif); font-weight: 500; line-height: 1.2; text-wrap: balance; }
+h1 { font-size: 30px; letter-spacing: -0.01em; }
+h2 { font-size: 22px; }
+h3 { font-size: 19px; }
+h4 { font-size: 18px; }
+p, ul, ol, figure, blockquote, pre, dl, dd { margin: 0; }
+ul, ol { padding-left: 1.5em; }
+li + li { margin-top: 0.45em; }
+small { font-size: 14px; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 0; }
+a { color: var(--accent-ink); text-underline-offset: 2px; }
+strong { font-weight: 600; }
+code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
+:not(pre) > code { font-size: 0.94em; background: var(--well); border-radius: 5px; padding: 0.1em 0.3em; overflow-wrap: anywhere; }
+blockquote { border-left: 3px solid var(--line); padding-left: 14px; color: var(--ink-2); }
+button, input, textarea { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; text-align: inherit; cursor: pointer; touch-action: manipulation; }
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.icon, .mark { flex: none; display: block; }
+.spring { flex: 1; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.table { overflow-x: auto; }
+table { border-collapse: collapse; font-size: 15px; }
+th, td { text-align: left; padding: 6px 14px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; }
+
+/* Buttons are at least 44px to a finger, also the ones that look smaller. */
+.button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font-weight: 500;
+  line-height: 1.25;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.button.small { min-height: 36px; padding: 0 12px; border-radius: 10px; font-size: 15px; gap: 6px; }
+.button.small::after { content: ""; position: absolute; inset: -4px; }
+.button.small > .icon:first-child { margin-left: -3px; }
+.button.wide { width: 100%; }
+.button.quiet { background: none; border-color: transparent; color: var(--ink-2); }
+.button.icon-only { width: 44px; min-height: 44px; padding: 0; flex: none; }
+.button.square { width: 48px; min-height: 48px; padding: 0; flex: none; background: var(--surface); border-color: var(--line); color: var(--ink); font-size: 20px; }
+.button.accent { background: var(--accent-fill); border-color: transparent; color: var(--on-accent); }
+.button:disabled { opacity: 0.45; cursor: default; }
+@media (hover: hover) {
+  .button:not(:disabled, .accent):hover { background: var(--hover); }
+  .button.accent:not(:disabled):hover { filter: brightness(1.06); }
+}
+.button:not(:disabled):active { transform: scale(0.98); }
+.link { color: var(--accent-ink); font-size: 15px; font-weight: 500; padding: 8px 0; }
+
+.field {
+  width: 100%;
+  min-height: 48px;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  line-height: 1.4;
+  resize: none;
+}
+.field:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 1px var(--accent); }
+.field::placeholder { color: var(--ink-2); }
+
+.card {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.card-head { display: grid; gap: 2px; }
+.card-head small { color: var(--ink-2); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.note { font-size: 15px; line-height: 1.45; color: var(--ink-2); }
+.note[data-tone="warn"] { color: var(--warn); }
+.empty { color: var(--ink-2); max-width: 44ch; }
+.verdict { display: flex; align-items: center; gap: 7px; font-weight: 600; }
+.verdict[data-correct="true"] { color: var(--pass); }
+.verdict[data-correct="false"] { color: var(--fail); }
+
+.spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 7px;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  vertical-align: -2px;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(1turn); } }
+
+/* Code outside the editor. A long line wraps under its own indentation. */
+.code { font-size: 15px; line-height: 1.55; color: var(--code-ink); tab-size: 4; }
+.code .line { display: block; min-height: 1.55em; white-space: pre-wrap; overflow-wrap: anywhere; padding-left: calc((var(--in, 0) + 2) * 1ch); text-indent: calc((var(--in, 0) + 2) * -1ch); }
+.py-keyword { color: var(--py-keyword); font-weight: 600; }
+.py-constant { color: var(--py-keyword); }
+.py-self { color: var(--py-keyword); font-style: italic; }
+.py-builtin { color: var(--py-builtin); }
+.py-number { color: var(--py-number); }
+.py-string { color: var(--py-string); }
+.py-comment { color: var(--py-comment); font-style: italic; }
+.py-decorator { color: var(--py-decorator); }
+.py-definition { color: var(--py-definition); }
+.py-type { color: var(--py-type); }
+.py-call { color: var(--py-call); }
+
+.confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  .spinner { border-color: var(--accent); opacity: 0.5; }
+}
+
+.opening { margin: 0; padding: 40vh 24px 0; text-align: center; color: var(--ink-2); }

@@ -3,13 +3,18 @@
 <head>
 <meta charset="utf-8">
 <title>ML Workbench</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:search" content="A hands-on course in machine learning and LLM internals: 61 lessons, from a single derivative to training at scale. Each one opens on a problem, asks for a prediction, has you write the Python against hidden tests, and only then names the theory. The code runs in the page, with instruments that draw graphs, losses, attention and more. Laid out for a foldable phone.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/shell.css">
+<link rel="stylesheet" href="css/pages.css">
+<link rel="stylesheet" href="css/instruments.css">
+<link rel="preload" href="vendor/mono-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="vendor/ui.js">
+<link rel="modulepreload" href="vendor/editor.js">
 </head>
-<body><pre id="o"></pre>
-<script type="module">
-const o = document.getElementById("o"); const log = (...a) => { o.textContent += a.join(" ") + "\n"; };
-const w = new Worker(new URL("./js/python/worker.js", import.meta.url), { type: "module" });
-let last = 0;
-w.onmessage = ({ data }) => { if (data.type === "progress") { last = data; return; } log(JSON.stringify(data).slice(0, 1500), last ? last.loaded + "/" + last.total : ""); if (data.type === "ready") { w.postMessage({ type: "write", id: 1, files: { "m01/slope.py": "def slope(f, x, h=1e-4):\n    return (f(x + h) - f(x - h)) / (2 * h)\n\ndef cost(w):\n    return 0.5 * (w - 7) ** 2 + 45.5\n\nprint('hello from python')\n" } }); w.postMessage({ type: "snippet", id: 2, source: "slope(cost, 10)\nslope(cost, 7)\nfrom workbench import show_landscape\nshow_landscape(cost, (0, 14), n=5)", path: "m01/slope.py" }); w.postMessage({ type: "check", id: 3, lesson: "1.1", tests: "test_slope.py" }); } };
-w.onerror = (e) => log("worker error", e.message);
-</script></body></html>
+<body>
+<div id="app"><p class="opening">Opening the course</p></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

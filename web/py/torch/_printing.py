@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import math
+import os
 from typing import Any
 
 import numpy as np
 
 from . import _dtypes as dt
 
-PRECISION, THRESHOLD, EDGE, WIDTH = 4, 1000, 3, 80
+PRECISION, THRESHOLD, EDGE = 4, 1000, 3
+WIDTH = int(os.environ.get("COLUMNS", 80))
 
 
 class _Formatter:

@@ -7,7 +7,10 @@
 #   edits   wording and examples that only make sense on the Mac. `in` is the
 #           section, or `predict` for the question. `find` must occur exactly
 #           once there; the build stops if it doesn't, so a change in content/
-#           can't slip past this file.
+#           can't slip past this file. A module (m08) can have edits too; they
+#           are for its summary.
+#   also    a second file the lesson asks for, and what it starts with. It gets
+#           its own tab in the editor.
 
 "1.1":
   edits:
@@ -134,6 +137,17 @@
     import numpy as np
     from m02.tensor import Tensor
 
+"3.5":
+  # Two lines from inside a method: `py` code is for reading, `python` code runs.
+  edits:
+    - in: build
+      find: |-
+        ```python
+        x = x + self.attn(self.ln1(x))
+      replace: |-
+        ```py
+        x = x + self.attn(self.ln1(x))
+
 "3.7":
   setup: |
     import numpy as np
@@ -152,8 +166,8 @@
         heads to pin them.
       replace: |-
         Expect about a minute and a loss around 2.3: line breaks, speaker names and
-        the first words start to appear. More steps get it lower. Type prompts into
-        the attention viewer and tap heads to pin them.
+        the first words start to appear. More steps get it lower. In the attention
+        viewer, type a prompt, pick a head and tap a token to see where it looks.
     - in: explain
       find: |-
         Your engine trains at a few thousand tokens per second. In the next lesson
@@ -402,6 +416,17 @@
     from workbench import show_matrix
     from workbench.checkpoints import repeats_gpt
     m = repeats_gpt()
+  also:
+    m05/critique.md: |
+      # Critique: "Head 1.0 performs in-context copying"
+
+      ## What the claim says
+
+      ## What I measured
+
+      ## What the evidence is missing
+
+      ## The claim it does support
 
 "6.1":
   setup: |
@@ -622,3 +647,8 @@
 "8.6":
   setup: |
     import numpy as np
+
+"m08":
+  edits:
+    - find: "with processes on your Mac:"
+      replace: "whose ranks take turns in your browser:"

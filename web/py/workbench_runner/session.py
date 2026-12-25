@@ -25,6 +25,8 @@ from contextlib import contextmanager
 from types import CodeType, ModuleType, TracebackType
 from typing import Any
 
+import numpy as np
+
 from .events import Stream, emit, muted
 
 WORKSPACE = "/workspace"
@@ -36,6 +38,17 @@ namespace: dict[str, Any] = {}
 _loaded: str | None = None
 _stale = True
 _prepared: str | None = None
+
+
+def columns(count: int) -> None:
+    """How many characters fit across the page, for whatever prints a table of
+    numbers. A width the learner sets lasts until the page's own changes."""
+    if os.environ.get("COLUMNS") == str(count):
+        return
+    os.environ["COLUMNS"] = str(count)  # torch looks here when it's imported
+    np.set_printoptions(linewidth=count)
+    if torch := sys.modules.get("torch"):
+        torch.set_printoptions(linewidth=count)
 
 
 def changed() -> None:

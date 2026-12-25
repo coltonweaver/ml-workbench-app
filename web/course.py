@@ -66,6 +66,7 @@ def lesson_json(lesson: Lesson, web: dict[str, Any]) -> dict[str, Any]:
         "module": lesson.module_id,
         "file": lesson.file,
         "stub": Path(lesson.stub).read_text(encoding="utf-8") if lesson.stub else None,
+        "also": [{"path": path, "stub": text} for path, text in web.get("also", {}).items()],
         "tests": lesson.tests,
         "concepts": lesson.concepts,
         "predict": predict,
@@ -76,8 +77,8 @@ def lesson_json(lesson: Lesson, web: dict[str, Any]) -> dict[str, Any]:
 
 
 def module_json(module: Module, web: dict[str, Any]) -> dict[str, Any]:
-    return {"id": module.id, "number": module.number, "title": module.title,
-            "summary": module.summary.strip(),
+    summary = edited(module.summary.strip(), web.pop(module.id, {}).get("edits", []), f"{module.id} summary")
+    return {"id": module.id, "number": module.number, "title": module.title, "summary": summary,
             "lessons": [lesson_json(l, web.pop(l.id, {})) for l in module.lessons]}
 
 
