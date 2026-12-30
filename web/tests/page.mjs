@@ -439,8 +439,15 @@ scenarios["files in and out"] = async (phone) => {
   await phone.sees("sure");
   await phone.tap(phone.button("Start it over"));
   assert.match(await phone.code(), /raise NotImplementedError/);
-  await phone.tap(phone.button("Swap with your other version"));
+  await phone.sees("started over");
+  await phone.tap(phone.button("Close"));
+  await phone.code("# a new start\n");
+  await page.waitForTimeout(2200); // long enough for it to be saved, and to hear back
+  await files();
+  await phone.tap(page.locator(".own li", { hasText: "Your version from" }).getByRole("button", { name: "Swap" }));
   assert.equal(await phone.code(), SLOPE);
+  await phone.tap(phone.button(/^Delete your version from/));
+  await page.locator(".own li").waitFor({ state: "detached" });
 
   const [name, text] = ["diary.txt", "Dear diary, today I trained a model.\n"];
   const own = `${SLOPE}\n# from my laptop\n`;
@@ -495,7 +502,7 @@ scenarios["one record on two devices"] = async (phone) => {
   await mac.code(`${SLOPE}# on the Mac\n`);
   await phone.code(`${SLOPE}# on the phone\n`);
   const told = await Promise.any([phone, mac].map((device) =>
-    device.page.getByText("You edited this file on two devices.").waitFor({ timeout: 9000 }).then(() => device)));
+    device.page.getByText("This file was also changed").waitFor({ timeout: 9000 }).then(() => device)));
   assert.match(await told.code(), /# on the phone\n$/, "the newer edit shows");
   await told.sees("two versions");
   await told.button("Use the older one").click();
@@ -506,6 +513,37 @@ scenarios["one record on two devices"] = async (phone) => {
 };
 Object.assign(scenarios["one record on two devices"], {
   saved: { ...inLesson("1.1", { coding: true }), progress: predicted }, answers: ["Hm."], database: new Map(),
+});
+
+// The database reports every save back, and by then there's more in the editor.
+scenarios["typing while it saves"] = async (phone) => {
+  const { page } = phone;
+  const { database } = scenarios["typing while it saves"];
+  const saves = [];
+  const set = database.set.bind(database);
+  database.set = (name, data) => {
+    if (name === "files-m01") saves.push(data.files["m01/slope.py"].text);
+    return set(name, data);
+  };
+  await phone.ready();
+  await page.locator(".editor .cm-line").last().click();
+  await page.keyboard.press("ControlOrMeta+End");
+  const words = [" # the slope", " is how far", " f moves", " when x", " moves by one", " step"];
+  await page.keyboard.press("Enter");
+  for (const word of words) {
+    await page.keyboard.type(word, { delay: 90 });
+    await page.waitForTimeout(650);
+    assert.equal(await page.locator(".notice").count(), 0);
+  }
+  await page.waitForTimeout(2500);
+  assert.equal(await page.locator(".notice").count(), 0, "it knows its own saves");
+  const text = await phone.code();
+  assert.ok(text.endsWith(words.join("")), text);
+  assert.equal(saves.at(-1), text);
+  assert.ok(saves.length > 1 && saves.some((save) => save !== text && text.startsWith(save)), "some saves went out while typing");
+};
+Object.assign(scenarios["typing while it saves"], {
+  size: "open", finger: false, saved: { ...inLesson("1.1"), progress: predicted }, answers: ["Hm."], database: new Map(),
 });
 
 const missed = (lesson, attempt, concepts) => ({

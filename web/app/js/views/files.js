@@ -24,6 +24,9 @@ const size = (content) => {
   return bytes < 1000 ? `${bytes} bytes` : bytes < 1e6 ? `${Math.round(bytes / 1000)} KB` : `${(bytes / 1e6).toFixed(1)} MB`;
 };
 
+/** "Dec 30, 1:46 PM", all on one line. */
+const when = (at) => new Date(at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).replaceAll(" ", "\u00a0");
+
 /** Puts files from the phone where the lessons look for them. */
 async function add(list) {
   const said = [];
@@ -54,7 +57,7 @@ export const More = () => html`<button type="button" class="button icon-only qui
 
 export const Menu = () => open.value && html`<${Sheet} />`;
 
-/** One of the lesson's files, and a way back to how it began. */
+/** One of the lesson's files, and the ways back: to how it began, or to a version put aside. */
 function LessonFile({ path, say }) {
   const sure = useSignal(false);
   const restart = () => {
@@ -62,18 +65,22 @@ function LessonFile({ path, say }) {
     sure.value = false;
     say(`${path} is back to its start.`);
   };
-  const swap = () => {
-    files.swap(path);
+  const swap = (version) => {
+    files.swap(path, version);
     say("Swapped. The one that was here is kept in its place.");
   };
+  const versions = files.kept.value[path] ?? [];
   return html`<h3><code>${path}</code></h3>
     ${sure.value
-      ? html`<p>This puts back the file the lesson starts with. Your version stays here until you swap or replace it.</p>
+      ? html`<p>This puts back the file the lesson starts with. Your version is kept here, to swap back in.</p>
         <div class="row"><button type="button" class="button accent small" onClick=${restart}>Start it over</button>
           <button type="button" class="button small quiet" onClick=${() => (sure.value = false)}>Cancel</button></div>`
       : html`<div class="row"><button type="button" class="button small" disabled=${!files.edited(path)} onClick=${() => (sure.value = true)}>
-          <${Icon} name="again" size=${18} />Start this file over</button>
-        ${files.kept.value[path] && html`<button type="button" class="button small" onClick=${swap}>Swap with your other version</button>`}</div>`}`;
+          <${Icon} name="again" size=${18} />Start this file over</button></div>`}
+    ${versions.length > 0 && html`<ul class="own">${versions.map((version) => html`<li>
+      <${Icon} name="file" size=${18} /><span>Your version from ${when(version.at)}</span>
+      <button type="button" class="button small" onClick=${() => swap(version)}>Swap</button>
+      <button type="button" class="button icon-only quiet" aria-label=${`Delete your version from ${when(version.at)}`} onClick=${() => files.forget(path, version)}><${Icon} name="trash" size=${18} /></button></li>`)}</ul>`}`;
 }
 
 function Sheet() {

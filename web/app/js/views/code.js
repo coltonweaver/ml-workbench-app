@@ -132,13 +132,14 @@ export function CodePage() {
   </div>`;
 }
 
-/** An edit of this file gave way to a newer one from another device. */
+/** Another window or device changed this file too, and this version is the newer. */
 function Other() {
   const file = path.value;
-  if (!files.kept.value[file]?.lost) return null;
-  return html`<div class="notice"><p>You edited this file on two devices. This is the newer version.</p>
-    <button type="button" class="button small" onClick=${() => files.swap(file)}>Use the older one</button>
-    <button type="button" class="button small quiet" onClick=${() => files.dismiss(file)}>Keep this one</button></div>`;
+  const older = files.kept.value[file]?.find((version) => version.lost);
+  if (!older) return null;
+  return html`<div class="notice"><p>This file was also changed in another window or on another device. You see the newer version.</p>
+    <button type="button" class="button small" onClick=${() => files.swap(file, older)}>Use the older one</button>
+    <button type="button" class="button small quiet" onClick=${() => files.settle(file, older)}>Keep this one</button></div>`;
 }
 
 const closed = signal(null); // the run whose drawer was closed

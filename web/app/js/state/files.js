@@ -1,33 +1,63 @@
 // The learner's code: one file per lesson or group of lessons, as on the Mac.
 // A file that hasn't been touched isn't stored; it reads as the lesson's stub.
 import { signal } from "../../vendor/ui.js";
-import { deviceFiles, remembered } from "./device.js";
+import { deviceFiles, local, remembered } from "./device.js";
 import { document } from "./storage.js";
 
-/** @typedef {{ text: string, at: number }} File  `at` is the time of the last edit, in ms */
-
-// The version of each file that this device and the database last agreed on.
-// An older copy that differs from it was edited somewhere we hadn't seen.
-const agreed = remembered("agreed", {});
 /**
- * Versions put aside, to go back to. `lost` marks one that gave way to a newer
- * edit on another device; the others the learner put aside themselves.
+ * A version of a file: when it was made, in ms, and by which visit to the
+ * page, on this device or another. `knows` is what that visit had seen of the
+ * file by then: the time of the last version from each visit.
+ * @typedef {{ text: string, at: number, by: string | null, knows: Record<string, number> }} File
  */
-export const kept = remembered("kept", {});
+
+const VISIT = Math.random().toString(36).slice(2, 10);
+const MOST = 20; // visits that a version keeps track of
+
+/** Whether `newer` was made with `older` in view, so that nothing is lost with that one. */
+function follows(newer, older) {
+  if (!older.by) return true; // from before versions said who made them
+  const times = Object.values(newer.knows);
+  const forgotten = times.length < MOST ? 0 : Math.min(...times);
+  return older.at <= (newer.knows[older.by] ?? forgotten);
+}
+
+function together(a, b) {
+  const knows = { ...a };
+  for (const [visit, at] of Object.entries(b)) knows[visit] = Math.max(at, knows[visit] ?? 0);
+  return Object.fromEntries(Object.entries(knows).sort(([v, x], [w, y]) => y - x || (v < w ? -1 : 1)).slice(0, MOST));
+}
+
+/**
+ * Versions put aside, to go back to: by path, the latest first. `lost` marks
+ * one that gave way to a newer version made without it, in another window or
+ * on another device. The learner put the others aside.
+ * @type {import("../../vendor/ui.js").Signal<Record<string, (File & { lost?: boolean })[]>>}
+ */
+export const kept = remembered("versions", Object.fromEntries(
+  // The page used to keep one per file here, and marked most as lost by mistake.
+  Object.entries(local.get("kept") ?? {}).map(([path, { text, at }]) => [path, [{ text, at, by: null, knows: {} }]]),
+));
+
+const putAside = (path, version) => (kept.value = { ...kept.peek(), [path]: [version, ...(kept.peek()[path] ?? [])] });
+
+/** Puts something else, or nothing, where a version put aside was. */
+function replace(path, version, ...others) {
+  kept.value = { ...kept.peek(), [path]: kept.peek()[path].flatMap((other) => (other === version ? others : [other])) };
+}
 
 function mergeFiles(mine, theirs) {
-  const files = {};
-  const lost = {};
-  const seen = {};
-  for (const path of [...new Set([...Object.keys(mine.files), ...Object.keys(theirs.files)])].sort()) {
+  const files = { ...mine.files, ...theirs.files };
+  for (const path of Object.keys(files)) {
     const [a, b] = [mine.files[path], theirs.files[path]];
-    files[path] = !a || !b ? a ?? b : a.at === b.at ? (a.text >= b.text ? a : b) : a.at > b.at ? a : b;
-    if (b) seen[path] = b.at;
-    const loser = files[path] === a ? b : a;
-    if (a && b && a.text !== b.text && loser.at !== agreed.peek()[path]) lost[path] = { ...loser, lost: true };
+    if (!a || !b) {
+      files[path] = a ?? b;
+      continue;
+    }
+    const [newer, older] = a.at > b.at || (a.at === b.at && a.text >= b.text) ? [a, b] : [b, a];
+    if (newer.text !== older.text && !follows(newer, older)) putAside(path, { ...older, lost: true });
+    files[path] = { ...newer, knows: together(newer.knows, older.knows) };
   }
-  agreed.value = { ...agreed.peek(), ...seen };
-  if (Object.keys(lost).length) kept.value = { ...kept.peek(), ...lost };
   return { files };
 }
 
@@ -37,7 +67,7 @@ const kind = {
     if (typeof data?.files !== "object" || data.files === null) return null;
     return { files: Object.fromEntries(Object.entries(data.files)
       .filter(([, f]) => typeof f?.text === "string")
-      .map(([path, f]) => [path, { text: f.text, at: Number(f.at) || 0 }])) };
+      .map(([path, f]) => [path, { text: f.text, at: Number(f.at) || 0, by: f.by ?? null, knows: f.knows ?? {} }])) };
   },
   merge: mergeFiles,
   before: () => save(), // what's being typed counts too
@@ -72,7 +102,8 @@ export function write(path, text) {
   if (text === (files[path]?.text ?? stub(path))) return;
   // Later than what it replaces, even if that came from a device whose clock is ahead.
   const at = Math.max(Date.now(), (files[path]?.at ?? 0) + 1);
-  document.set({ files: { ...files, [path]: { text, at } } });
+  const knows = together(files[path]?.knows ?? {}, { [VISIT]: at });
+  document.set({ files: { ...files, [path]: { text, at, by: VISIT, knows } } });
   written(path, text);
 }
 
@@ -96,26 +127,24 @@ export function save() {
   write(path, text);
 }
 
-/** Trades places between a file and the version put aside. */
-export function swap(path) {
-  const { [path]: other, ...rest } = kept.peek();
-  if (!other) return;
-  const current = text(path);
-  kept.value = { ...rest, [path]: { text: current, at: Date.now() } };
-  write(path, other.text);
+/** Trades places between a file and a version put aside. */
+export function swap(path, version) {
+  save();
+  replace(path, version, edited(path) ?? { text: stub(path), at: Date.now(), by: null, knows: {} });
+  write(path, version.text);
 }
 
-export function dismiss(path) {
-  const { [path]: _, ...rest } = kept.peek();
-  kept.value = rest;
-}
+/** The learner goes on without a lost version. It stays among those put aside. */
+export const settle = (path, version) => replace(path, version, { ...version, lost: false });
 
-/** Back to the lesson's stub. The learner's version is kept, to swap in again. */
+export const forget = (path, version) => replace(path, version);
+
+/** Back to the lesson's stub. The learner's version is put aside, to swap in again. */
 export function restart(path) {
   save();
   const file = edited(path);
   if (!file) return;
-  kept.value = { ...kept.peek(), [path]: file };
+  putAside(path, file);
   write(path, stub(path));
 }
 

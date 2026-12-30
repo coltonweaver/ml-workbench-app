@@ -1,6 +1,6 @@
 // The saved record against a stand-in for the artifact's database: nothing is
 // written before the first answer, two devices' work is merged, and code that
-// loses to a newer version is kept.
+// loses to a newer version is put aside. devices.mjs goes on from here.
 //
 //     node web/tests/storage.mjs
 import assert from "node:assert/strict";
@@ -47,12 +47,14 @@ const course = index(JSON.parse(readFileSync(new URL("../dist/course/lessons.jso
 files.setUp(course);
 const record = storage.document("progress", { empty: progress.EMPTY, read: (d) => progress.read(d, course), merge: progress.merge });
 
+/** What the Mac saves, having seen `last`. */
+const version = (text, at, last) => ({ text, at, by: "mac", knows: { ...last?.knows, mac: at } });
 const settle = () => new Promise((resolve) => setTimeout(resolve, 1700));
 const slope = "m01/slope.py";
 
 // Another device has been here before.
 stored.set("progress", { lessons: { "1.1": { status: "passed", attempts: 2, prediction: null } }, mistakes: [], reviews: {} });
-stored.set("files-m01", { files: { [slope]: { text: "from the Mac", at: 1000 } } });
+stored.set("files-m01", { files: { [slope]: version("from the Mac", 1000) } });
 
 // This one starts before the database answers, and gets some work in.
 record.set(progress.open(record.value.value, "1.2"));
@@ -66,27 +68,36 @@ answering = true;
 tell();
 assert.deepEqual(Object.keys(record.value.value.lessons), ["1.1", "1.2"]);
 assert.equal(files.text(slope), "typed on the phone", "the newer edit wins");
-assert.equal(files.kept.value[slope].text, "from the Mac", "and the other version is kept");
+assert.deepEqual(files.kept.value[slope].map((v) => [v.text, v.lost]), [["from the Mac", true]], "and the other version is put aside");
 await settle();
 assert.equal(storage.sync.value, "saved");
 assert.equal(writes, 2, "one write per changed document");
 assert.equal(stored.get("files-m01").files[slope].text, "typed on the phone");
 
-// The Mac picks up from there: no conflict, since it had seen our version.
-files.dismiss(slope);
-stored.set("files-m01", { files: { [slope]: { text: "continued on the Mac", at: Date.now() + 5000 } } });
+// The Mac picks up from there: nothing is lost, since it had seen our version.
+files.forget(slope, files.kept.value[slope][0]);
+stored.set("files-m01", { files: { [slope]: version("continued on the Mac", Date.now() + 5000, stored.get("files-m01").files[slope]) } });
 tell();
 assert.equal(files.text(slope), "continued on the Mac");
-assert.deepEqual(files.kept.value, {});
+assert.deepEqual(files.kept.value[slope], []);
+
+// Our own save comes back when there's more already.
+files.write(slope, "typed on");
+await settle();
+files.write(slope, "typed on and on");
+assert.equal(stored.get("files-m01").files[slope].text, "typed on");
+tell();
+assert.equal(files.text(slope), "typed on and on");
+assert.deepEqual(files.kept.value[slope], []);
 
 // Edits on both sides at once: the later one wins, the other can be swapped in.
 files.write("m01/descent.py", "mine");
-stored.set("files-m01", { files: { ...stored.get("files-m01").files, "m01/descent.py": { text: "theirs", at: Date.now() + 9000 } } });
+stored.set("files-m01", { files: { ...stored.get("files-m01").files, "m01/descent.py": version("theirs", Date.now() + 9000) } });
 tell();
 assert.equal(files.text("m01/descent.py"), "theirs");
-files.swap("m01/descent.py");
+files.swap("m01/descent.py", files.kept.value["m01/descent.py"][0]);
 assert.equal(files.text("m01/descent.py"), "mine");
-assert.equal(files.kept.value["m01/descent.py"].text, "theirs");
+assert.deepEqual(files.kept.value["m01/descent.py"].map((v) => [v.text, v.lost]), [["theirs", undefined]]);
 await settle();
 assert.equal(stored.get("files-m01").files["m01/descent.py"].text, "mine");
 

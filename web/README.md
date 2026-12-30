@@ -50,6 +50,7 @@ node web/tests/page.mjs         # uses the page by touch, in every pose
 node web/tests/lessons.mjs      # every solution passes, every stub fails, every planted bug is caught
 node web/tests/examples.mjs     # every example runs on its own
 node web/tests/storage.mjs      # two devices' work is merged, never overwritten
+node web/tests/devices.mjs      # files through random histories of three devices: no word lost, no false alarm
 PYTHONPATH=python node web/tests/state.mjs                      # progress and review rules agree with the Mac app
 python -m pytest web/tests/test_completion.py                   # completions
 uv run --project python python web/tests/compare_torch.py       # py/torch agrees with PyTorch
