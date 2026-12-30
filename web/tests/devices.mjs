@@ -1,8 +1,8 @@
-// The learner's files through random histories: three devices whose pages open,
-// close, fall asleep, lose the network and don't agree on the time, against a
-// stand-in for the artifact's database that takes its time as well. No word
-// that was typed may get lost, and a page may only call a version lost if it
-// holds something that the newer one lacks.
+// The learner's files through random histories: three devices with up to two
+// windows of the page each, which open, close, fall asleep, lose the network
+// and don't agree on the time, against a stand-in for the artifact's database
+// that takes its time as well. No word that was typed may get lost, and a page
+// may only call a version lost if it holds something that the newer one lacks.
 //
 //     node web/tests/devices.mjs            300 histories
 //     node web/tests/devices.mjs 5000       more of them
@@ -86,6 +86,7 @@ class World {
   }
 }
 
+/** One window of the page. */
 class Page {
   asleep = false;
   online = true;
@@ -100,16 +101,21 @@ class Page {
     Object.assign(page, { world, device, name: `${device.name}, visit ${globalThis.visits.length}:` });
     const { notes } = device;
     const localStorage = new Proxy({
-      setItem: (key, value) => void (page.gone || notes.set(key, value)),
+      getItem: (key) => notes.get(key) ?? null,
+      setItem: (key, value) => page.gone || page.note(key, value),
       removeItem: (key) => void notes.delete(key),
     }, {
       ownKeys: () => [...notes.keys()],
       getOwnPropertyDescriptor: (_, key) => ({ value: notes.get(key), enumerable: true, configurable: true }),
       get: (own, key) => own[key] ?? notes.get(key),
     });
+    const ears = { storage: [], visibilitychange: [] };
+    const addEventListener = (type, listener) => ears[type].push(listener);
+    page.tell = (type, event) => ears[type].forEach((listener) => listener(event));
+    page.document = { hidden: false, addEventListener };
     const claude = { use: async (name) => ({ db: { collection: () => page.collection() }, user: { id: async () => "u_1" } })[name] };
     const { files, storage, ui } = await visit({
-      window: { localStorage, claude, location: { origin: "" } },
+      window: { localStorage, claude, location: { origin: "" }, document: page.document, addEventListener },
       Math: Object.assign(Object.create(Math), { random: () => world.random() }),
       Date: { now: () => Math.round(world.now + device.ahead) },
       setTimeout: (act, delay) => world.after(delay, () => {
@@ -121,6 +127,8 @@ class Page {
     });
     Object.assign(page, { files, storage });
     files.setUp(COURSE);
+    files.whenWritten((_, text) => (page.python = text));
+    page.python = files.text(PATH);
     ui.effect(() => (page.editor = files.text(PATH)));
     page.read();
     world.pages.add(page);
@@ -132,15 +140,36 @@ class Page {
 
   get aside() { return this.files.kept.peek()[PATH] ?? []; }
 
+  /** The device's other windows hear what one writes there, unless they're asleep: some browsers tell them later, some never. */
+  note(key, newValue) {
+    const { world, device } = this;
+    if (device.notes.get(key) === newValue) return;
+    device.notes.set(key, newValue);
+    for (const other of world.pages) {
+      if (other === this || other.device !== device) continue;
+      const hear = () => other.tell("storage", { key, newValue });
+      world.after(world.between(1, 20), () => {
+        if (!other.asleep) return other.gone || hear();
+        if (world.random() < 0.5) other.held.push(hear);
+      });
+    }
+  }
+
   /** Checks each notice against what the page held before the merge, and holds after it. */
   read() {
     const { world } = this;
-    const known = new Set(this.aside); // from an earlier visit
+    const known = new Set(); // by text; the ones from an earlier visit or another window don't count again
+    const first = (version) => {
+      const { device } = this;
+      device.told ??= new Set();
+      const id = JSON.stringify([version.text, version.at, version.by]);
+      return !device.told.has(id) && device.told.add(id);
+    };
     this.files.kept.subscribe(() => {
       for (const version of this.aside) {
         if (known.has(version)) continue;
         known.add(version);
-        if (!version.lost) continue;
+        if (!version.lost || !first(version)) continue;
         world.notices += 1;
         world.log(this.name, "says this was lost:", version.text);
         const before = this.files.text(PATH).split(" ");
@@ -197,6 +226,15 @@ class Page {
 
   // What the learner does
 
+  /** Turns to this window, and away from the one they used last on this device. */
+  async use() {
+    const { device, world } = this;
+    const last = device.last;
+    device.last = this;
+    if (!last || last === this || last.asleep || last.gone) return;
+    last.files.save();
+    await world.wait(world.between(30, 300));
+  }
   type(word) {
     this.world.words.push(word);
     this.editor += ` ${word}`;
@@ -210,11 +248,12 @@ class Page {
   sleep() {
     this.world.log(this.name, "falls asleep");
     this.leave();
-    this.asleep = true;
+    this.asleep = this.document.hidden = true;
   }
   wake() {
     this.world.log(this.name, "wakes up");
-    this.asleep = false;
+    this.asleep = this.document.hidden = false;
+    this.tell("visibilitychange");
     for (const act of this.held.splice(0)) act();
     this.catchUp();
   }
@@ -231,13 +270,13 @@ class Page {
   }
 }
 
-/** @param {{ turns?: boolean, plain?: boolean }} rules `turns`: one page at a time, given time to catch up. `plain`: only typing. */
+/** @param {{ turns?: boolean, plain?: boolean }} rules `turns`: one device at a time, given time to catch up. `plain`: only typing. */
 async function play(seed, { turns, plain }) {
   const world = new World(seed, Boolean(only));
   const devices = ["laptop", "phone", "desktop"].map((name) => ({ name, notes: new Map(), ahead: turns ? 0 : world.between(-4000, 4000) }));
   const open = () => [...world.pages];
-  const on = (device) => open().find((page) => page.device === device);
-  const use = (device) => (on(device) ? on(device).wake() : Page.open(world, device));
+  const on = (device) => open().filter((page) => page.device === device);
+  const use = (device) => (on(device).length ? world.pick(on(device)).wake() : Page.open(world, device));
 
   for (let step = 0; step < 40; step++) {
     const awake = open().filter((page) => !page.asleep);
@@ -249,15 +288,29 @@ async function play(seed, { turns, plain }) {
       await world.wait(10_000);
       continue;
     }
+    if (turns && chance < 0.2) {
+      // To another window on the same device. This one stays open, or it doesn't.
+      const page = world.pick(awake);
+      const others = on(page.device).filter((other) => other !== page);
+      page.files.save();
+      if (chance < 0.09) page.close();
+      else if (chance < 0.12) page.sleep();
+      if (!others.length) await Page.open(world, page.device);
+      else if (others[0].asleep) others[0].wake();
+      await world.wait(world.between(30, 300));
+      continue;
+    }
     if (!turns) {
       const other = world.pick(devices);
-      if (!awake.length || (chance < 0.08 && !on(other))) { await use(other); continue; }
+      if (!awake.length) { await use(other); continue; }
+      if (chance < 0.08 && on(other).length < 2) { await Page.open(world, other); continue; }
       const page = world.pick(open());
       if (chance < 0.12) { page.close(); continue; }
       if (chance < 0.2) { page.asleep ? page.wake() : page.sleep(); continue; }
       if (chance < 0.26) { page.turn(!page.online); continue; }
     }
     const page = world.pick(awake);
+    await page.use();
     const older = page.aside.find((version) => version.lost);
     if (chance > 0.9 && older) {
       world.log(page.name, "keeps the newer one");
@@ -278,28 +331,38 @@ async function play(seed, { turns, plain }) {
     await world.wait(world.pick([200, 700, 1600, 2300, 6000, 60_000]));
   }
 
-  // At the end they are all open and online, with time to catch up.
+  // At the end they are all online, with time to catch up. One may close right
+  // after its last words, and leave them to another window or the next visit.
   for (const page of open()) {
     if (page.asleep) page.wake();
     if (!page.online) page.turn(true);
   }
-  for (const device of devices) if (!on(device)) await Page.open(world, device);
+  await world.wait(20_000);
+  if (world.random() < 0.5 && open().length) {
+    const page = world.pick(open());
+    page.type(`w${world.words.length}`);
+    page.close();
+    await world.wait(10_000);
+  }
+  for (const device of devices) if (!on(device).length) await Page.open(world, device);
   await world.wait(300_000);
   const texts = [JSON.parse(world.stored["files-m01"] ?? "null")?.files[PATH].text ?? "stub", ...open().map((page) => page.files.text(PATH))];
   const left = new Set([...texts, ...open().flatMap((page) => page.aside.map((version) => version.text))].join(" ").split(" "));
   const lost = world.words.filter((word) => !left.has(word));
+  const behind = open().filter((page) => page.python !== page.files.text(PATH));
   return {
     world,
     errors: [
       new Set(texts).size > 1 && `They don't agree: ${JSON.stringify(texts)}`,
       lost.length && `Lost without a word: ${lost.join(" ")}`,
+      behind.length && `${behind[0].name} its Python has ${JSON.stringify(behind[0].python)}, not ${JSON.stringify(behind[0].files.text(PATH))}`,
       plain && world.wrong && `Not true: ${world.wrong}`,
-      turns && world.notices && `One page at a time, and still ${world.notices} notices`,
+      turns && world.notices && `One device at a time, and still ${world.notices} notices`,
     ].filter(Boolean),
   };
 }
 
-const kinds = { "one page at a time": { turns: true }, "all at once, only typing": { plain: true }, "all at once": {} };
+const kinds = { "one device at a time": { turns: true }, "all at once, only typing": { plain: true }, "all at once": {} };
 const total = { histories: 0, words: 0, notices: 0, failed: 0 };
 for (const [kind, rules] of Object.entries(kinds)) {
   for (let i = 0; i < count / 3; i++) {

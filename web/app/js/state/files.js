@@ -39,11 +39,26 @@ export const kept = remembered("versions", Object.fromEntries(
   Object.entries(local.get("kept") ?? {}).map(([path, { text, at }]) => [path, [{ text, at, by: null, knows: {} }]]),
 ));
 
-const putAside = (path, version) => (kept.value = { ...kept.peek(), [path]: [version, ...(kept.peek()[path] ?? [])] });
+const latest = () => local.news("versions") ?? kept.peek(); // another window may have changed them
+local.follow("versions", () => (kept.value = latest()));
+
+const same = (a, b) => a.at === b.at && a.by === b.by && a.text === b.text;
+
+function putAside(path, version) {
+  const { [path]: list = [], ...rest } = latest();
+  kept.value = { ...rest, [path]: list.some((other) => same(other, version)) ? list : [version, ...list] };
+}
 
 /** Puts something else, or nothing, where a version put aside was. */
 function replace(path, version, ...others) {
-  kept.value = { ...kept.peek(), [path]: kept.peek()[path].flatMap((other) => (other === version ? others : [other])) };
+  const { [path]: list = [], ...rest } = latest();
+  kept.value = { ...rest, [path]: list.flatMap((other) => (same(other, version) ? others : [other])) };
+}
+
+/** The version that counts and the other one. Every device has to come to the same answer. */
+function inOrder(a, b) {
+  const later = a.at - b.at || (a.text < b.text ? -1 : a.text > b.text ? 1 : 0) || ((a.by ?? "") < (b.by ?? "") ? -1 : 1);
+  return later > 0 ? [a, b] : [b, a];
 }
 
 function mergeFiles(mine, theirs) {
@@ -54,7 +69,7 @@ function mergeFiles(mine, theirs) {
       files[path] = a ?? b;
       continue;
     }
-    const [newer, older] = a.at > b.at || (a.at === b.at && a.text >= b.text) ? [a, b] : [b, a];
+    const [newer, older] = inOrder(a, b);
     if (newer.text !== older.text && !follows(newer, older)) putAside(path, { ...older, lost: true });
     files[path] = { ...newer, knows: together(newer.knows, older.knows) };
   }
@@ -76,17 +91,26 @@ const kind = {
 const modules = new Map(); // module id: its document
 const stubs = new Map(); // path: the text a file starts with
 
+/** Called with a file's path and text whenever it changes, here or elsewhere. */
+let written = () => {};
+export const whenWritten = (callback) => (written = callback);
+
 export function setUp(course) {
-  for (const module of course.modules) modules.set(module.id, document(`files-${module.id}`, kind));
+  for (const module of course.modules) {
+    const saved = document(`files-${module.id}`, kind);
+    modules.set(module.id, saved);
+    let before = saved.value.peek().files;
+    saved.value.subscribe(({ files }) => {
+      const changed = Object.entries(files).filter(([path, file]) => file.text !== before[path]?.text);
+      before = files;
+      for (const [path, file] of changed) written(path, file.text);
+    });
+  }
   for (const lesson of course.lessons) {
     if (lesson.stub) stubs.set(lesson.file, lesson.stub);
     for (const { path, stub } of lesson.also) stubs.set(path, stub);
   }
 }
-
-/** Called with a file's path and text whenever it changes here. */
-let written = () => {};
-export const whenWritten = (callback) => (written = callback);
 
 const home = (path) => modules.get(path.split("/")[0]);
 
@@ -104,7 +128,6 @@ export function write(path, text) {
   const at = Math.max(Date.now(), (files[path]?.at ?? 0) + 1);
   const knows = together(files[path]?.knows ?? {}, { [VISIT]: at });
   document.set({ files: { ...files, [path]: { text, at, by: VISIT, knows } } });
-  written(path, text);
 }
 
 // Typing is saved when it pauses, and before anything runs.

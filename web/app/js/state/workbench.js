@@ -88,6 +88,8 @@ window.addEventListener("pagehide", () => {
   files.save();
   flush();
 });
+// The learner may go on in another window of the page.
+window.addEventListener("blur", () => files.save());
 
 export const warmups = computed(() => review.queue(course, learner.value, session.value));
 export const score = computed(() => review.score(course, learner.value));

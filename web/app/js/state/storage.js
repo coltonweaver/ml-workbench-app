@@ -1,7 +1,8 @@
 // Where the learner's documents live: a copy on this device, written at once,
 // and one in the artifact's database, private to the learner, so the record
 // follows them from the folded phone to the Mac. The two are merged, never
-// overwritten, and nothing goes to the database before it has been read.
+// overwritten, and nothing goes to the database before it has been read. The
+// page's windows on one device share the first copy, and merge what they find.
 import { signal } from "../../vendor/ui.js";
 import { local } from "./device.js";
 
@@ -28,13 +29,26 @@ class Document {
     this.timer = 0;
     this.saving = false;
     this.failures = 0;
+    local.follow(name, () => {
+      kind.before?.();
+      this.take(this.value.peek());
+      if (!this.timer) this.schedule(4000); // the other window saves it, unless it's closed by then
+    });
   }
 
   set(next) {
     if (next === this.value.peek()) return;
-    this.value.value = next;
-    local.set(this.name, next);
+    this.take(next);
     this.schedule();
+  }
+
+  /** Makes this the device's copy, along with what another window has put there. */
+  take(next) {
+    const mine = this.value.peek();
+    const theirs = this.kind.read(local.news(this.name));
+    if (theirs) next = this.kind.merge(next, theirs);
+    if (canonical(next) !== canonical(theirs ?? mine)) local.set(this.name, next);
+    if (canonical(next) !== canonical(mine)) this.value.value = next;
   }
 
   /** The database's copy arrived. @param {any | null} data null if it has none */
@@ -42,14 +56,7 @@ class Document {
     this.kind.before?.();
     const theirs = data && this.kind.read(data);
     this.remote = theirs ? canonical(theirs) : null;
-    if (theirs) {
-      const mine = this.value.peek();
-      const merged = this.kind.merge(mine, theirs);
-      if (canonical(merged) !== canonical(mine)) {
-        this.value.value = merged;
-        local.set(this.name, merged);
-      }
-    }
+    if (theirs) this.take(this.kind.merge(this.value.peek(), theirs));
     if (!this.timer) this.schedule();
   }
 

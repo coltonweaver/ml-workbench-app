@@ -1,7 +1,8 @@
 // What this device remembers. An artifact is a page in a frame, and Safari
 // clears the localStorage and IndexedDB of those when it quits, but not their
 // caches. So everything goes in a cache, and small things in localStorage as
-// well, which is written at once even if the page is being closed.
+// well, which is written at once even if the page is being closed. That's also
+// where windows of the page side by side hear from each other.
 import { effect, signal } from "../../vendor/ui.js";
 
 const PREFIX = "workbench:";
@@ -83,6 +84,23 @@ export const local = {
         window.localStorage.removeItem(PREFIX + name);
       } catch { /* not lent to us */ }
     }
+  },
+  /** What another window of the page on this device has made of it since this one last looked, or null. */
+  news(name) {
+    try {
+      const text = window.localStorage.getItem(PREFIX + name);
+      if (text === null || text === notes.get(name)) return null;
+      keep(name, text);
+      return JSON.parse(text);
+    } catch {
+      return null; // not lent to us
+    }
+  },
+  /** Calls `act` when there may be news of it. */
+  follow(name, act) {
+    window.addEventListener("storage", (event) => event.key === PREFIX + name && act());
+    // A window that's put away may hear nothing.
+    window.document.addEventListener("visibilitychange", () => window.document.hidden || act());
   },
 };
 

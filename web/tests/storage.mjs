@@ -37,7 +37,11 @@ const db = {
     };
   },
 };
-globalThis.window = { claude: { use: async (name) => ({ db, user: { id: async () => "u_1" } })[name] ?? null } };
+globalThis.window = {
+  claude: { use: async (name) => ({ db, user: { id: async () => "u_1" } })[name] ?? null },
+  addEventListener() {},
+  document: { addEventListener() {} },
+};
 
 const { index } = await import("../app/js/state/course.js");
 const storage = await import("../app/js/state/storage.js");

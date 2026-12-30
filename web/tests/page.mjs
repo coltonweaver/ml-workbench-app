@@ -84,15 +84,19 @@ function claude(answers) {
 
 /** One page, and what a person can do with it. */
 class Phone {
-  static async open({ size = "folded", theme = "light", finger = true, saved = {}, answers = null, database = null, before = null } = {}) {
+  /** `beside`: another window on the same device. */
+  static async open({ size = "folded", theme = "light", finger = true, saved = {}, answers = null, database = null, before = null, beside = null } = {}) {
     const [width, height] = SIZES[size];
-    const context = await browser.newContext({ viewport: { width, height }, hasTouch: finger, isMobile: finger, colorScheme: theme });
-    await context.addInitScript((entries) => {
-      for (const [name, value] of Object.entries(entries)) {
-        if (localStorage.getItem(`workbench:${name}`) === null) localStorage.setItem(`workbench:${name}`, JSON.stringify(value));
-      }
-    }, saved);
+    const context = beside?.context ?? await browser.newContext({ viewport: { width, height }, hasTouch: finger, isMobile: finger, colorScheme: theme });
+    if (!beside) {
+      await context.addInitScript((entries) => {
+        for (const [name, value] of Object.entries(entries)) {
+          if (localStorage.getItem(`workbench:${name}`) === null) localStorage.setItem(`workbench:${name}`, JSON.stringify(value));
+        }
+      }, saved);
+    }
     const page = await context.newPage();
+    await page.setViewportSize({ width, height });
     if (answers) {
       const documents = database ?? new Map();
       documents.watching ??= new Set();
@@ -108,7 +112,7 @@ class Phone {
       await page.addInitScript(claude, answers);
     }
     const phone = new Phone();
-    Object.assign(phone, { page, context, size, theme, trouble: [], label: "" });
+    Object.assign(phone, { page, context, size, theme, finger, trouble: [], label: "" });
     page.on("console", (m) => ["error", "warning"].includes(m.type()) && phone.trouble.push(`${m.type()}: ${m.text().slice(0, 300)}`));
     page.on("pageerror", (e) => phone.trouble.push(`uncaught: ${(e.stack ?? String(e)).slice(0, 600)}`));
     await before?.(page);
@@ -127,7 +131,7 @@ class Phone {
 
   tap(selector, options) {
     const target = typeof selector === "string" ? this.page.locator(`${selector} >> visible=true`).first() : selector;
-    return target.tap(options);
+    return this.finger ? target.tap(options) : target.click(options);
   }
 
   button(name) {
@@ -515,6 +519,35 @@ Object.assign(scenarios["one record on two devices"], {
   saved: { ...inLesson("1.1", { coding: true }), progress: predicted }, answers: ["Hm."], database: new Map(),
 });
 
+// Two windows on one computer: each has what was typed in the other right away.
+scenarios["two windows at once"] = async (one) => {
+  const two = await Phone.open({ ...scenarios["two windows at once"], beside: one });
+  two.label = one.label;
+  const words = ["# one", ", two", ", three", ", four"];
+  for (const [i, word] of words.entries()) {
+    const { page } = [one, two][i % 2];
+    await page.locator(".editor .cm-line").last().click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type(word, { delay: 30 });
+    await page.evaluate(() => window.dispatchEvent(new Event("blur"))); // which pages without a real window don't get
+    await page.waitForTimeout(60);
+  }
+  for (const { page } of [one, two]) {
+    assert.equal(await page.locator(".notice").count(), 0);
+    assert.equal(await page.locator(".editor .cm-line").last().innerText(), words.join(""));
+  }
+  await two.ready();
+  await one.code(SLOPE);
+  await one.page.goto(`${server.url}course/tests.json`); // before the pause that saves it
+  await two.check();
+  await two.page.getByText("You've passed this lesson.").first().waitFor();
+  assert.equal(await two.code(), SLOPE);
+  assert.deepEqual(two.trouble, []);
+};
+Object.assign(scenarios["two windows at once"], {
+  size: "open", finger: false, saved: { ...inLesson("1.1"), progress: predicted }, answers: ["Hm."], database: new Map(),
+});
+
 // The database reports every save back, and by then there's more in the editor.
 scenarios["typing while it saves"] = async (phone) => {
   const { page } = phone;
@@ -544,6 +577,22 @@ scenarios["typing while it saves"] = async (phone) => {
 };
 Object.assign(scenarios["typing while it saves"], {
   size: "open", finger: false, saved: { ...inLesson("1.1"), progress: predicted }, answers: ["Hm."], database: new Map(),
+});
+
+// What was written on another device has to reach this one's Python, not only its editor.
+scenarios["a file from another device"] = async (phone) => {
+  const { page } = phone;
+  const { database } = scenarios["a file from another device"];
+  await phone.ready();
+  await page.locator(".editor .cm-line", { hasText: "raise NotImplementedError" }).waitFor();
+  database.set("files-m01", { files: { "m01/slope.py": { text: SLOPE, at: Date.now(), by: "mac", knows: { mac: Date.now() } } } });
+  await page.evaluate((docs) => window.heard(docs), [...database]);
+  await page.locator(".editor .cm-line", { hasText: "return (f(x + h)" }).waitFor();
+  await phone.check();
+  await page.getByText("You've passed this lesson.").first().waitFor({ timeout: 5000 });
+};
+Object.assign(scenarios["a file from another device"], {
+  saved: { ...inLesson("1.1", { coding: true }), progress: predicted }, answers: ["Hm."], database: new Map(),
 });
 
 const missed = (lesson, attempt, concepts) => ({
