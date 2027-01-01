@@ -12,8 +12,8 @@ predict:
     only on names in the training set. On names it has never seen, how will
     it do?
   options:
-    - near 0%: it can only memorize
-    - well above chance, often near perfect: it learns the procedure
+    - "near 0%: it can only memorize"
+    - "well above chance, often near perfect: it learns the procedure"
     - exactly as well as on the training names
     - it will refuse to stop generating
   answer: 1

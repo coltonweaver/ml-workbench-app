@@ -1,0 +1,654 @@
+# What the lessons in content/ need to work on a page.
+#
+#   setup   Python that brings back the names a lesson's examples take from
+#           earlier lessons. On the Mac they're still in the kernel. Here the
+#           page may have been closed since, so it runs before the lesson's
+#           first example.
+#   edits   wording and examples that only make sense on the Mac. `in` is the
+#           section, or `predict` for the question. `find` must occur exactly
+#           once there; the build stops if it doesn't, so a change in content/
+#           can't slip past this file. A module (m08) can have edits too; they
+#           are for its summary.
+#   also    a second file the lesson asks for, and what it starts with. It gets
+#           its own tab in the editor.
+
+"1.1":
+  edits:
+    - in: hook
+      find: |-
+        The function is in your file as `cost(w)`. Try a few values in the kernel
+        before you answer.
+      replace: |-
+        The function is in your file as `cost(w)`. You can run it once you've
+        answered.
+
+"1.2":
+  edits:
+    - in: build
+      find: "Then try it in the kernel:"
+      replace: "Then try it:"
+    - in: build
+      find: |-
+        To *see* the walk, draw it on the landscape (it opens in the Instruments tab;
+        drag on the plot to probe the slope anywhere):
+      replace: |-
+        To *see* the walk, draw it on the landscape (drag on the plot to probe the
+        slope anywhere):
+
+"1.4":
+  edits:
+    - in: build
+      find: "Once it works, draw the graph you built (Instruments tab):"
+      replace: "Once it works, draw the graph you built:"
+
+"1.6":
+  setup: |
+    import math
+    from m01.slope import slope
+  edits:
+    - in: hook
+      find: |-
+        Try the local slope of `tanh` before you code it. In the kernel,
+        `slope(math.tanh, 0.5)` from lesson 1.1 will tell you the answer, but predict
+        first.
+      replace: |-
+        Try the local slope of `tanh` before you code it. `slope(math.tanh, 0.5)`,
+        with your function from lesson 1.1, will tell you the answer, but predict
+        first.
+
+"2.2":
+  setup: |
+    from m02.tokens import build_vocab
+    from workbench.data import names
+    words = names()
+    stoi, itos = build_vocab(words)
+
+"2.3":
+  setup: &bigrams |
+    from m02.bigram import count_matrix, probabilities
+    from m02.tokens import build_vocab
+    from workbench.data import names
+    words = names()
+    stoi, itos = build_vocab(words)
+    P = probabilities(count_matrix(words, stoi))
+
+"2.7":
+  setup: &words |
+    import numpy as np
+    from m02.tokens import build_vocab, decode, encode
+    from workbench.data import names
+    words = names()
+    stoi, itos = build_vocab(words)
+  edits:
+    - in: build
+      find: |-
+        Watch it train in the dashboard. On all 228,000 bigrams each step takes
+        about half a second:
+      replace: |-
+        Watch it train in the dashboard. Every fourth name gives the same loss as
+        all 32,033 and is four times as fast, so that's what this uses:
+    - in: build
+      find: "xs, ys = dataset(words, stoi)"
+      replace: "xs, ys = dataset(words[::4], stoi)"
+
+"2.8":
+  # The neural bigram ends up at the log of the counted probabilities (that's
+  # what 2.7 shows), and counting takes no time.
+  setup: |
+    import numpy as np
+    from m02.bigram import count_matrix, probabilities
+    from m02.tensor import Tensor
+    from m02.tokens import build_vocab, decode, encode
+    from workbench.data import names
+    words = names()
+    stoi, itos = build_vocab(words)
+    W = Tensor(np.log(probabilities(count_matrix(words, stoi))))
+
+"2.9":
+  setup: *words
+
+"2.10":
+  setup: |
+    import numpy as np
+    from m02.mlp_lm import MLPLanguageModel, build_dataset, train
+    from m02.tokens import build_vocab, decode, encode
+    from workbench import show_training
+    from workbench.data import names
+    words = names()
+    stoi, itos = build_vocab(words)
+  edits:
+    - in: predict
+      find: "(1,000 units)"
+      replace: "(400 units)"
+    - in: build
+      find: "model = MLPLanguageModel(27, n_hidden=1000)"
+      replace: "model = MLPLanguageModel(27, n_hidden=400)"
+    - in: build
+      find: "train(model, Xtr, Ytr, steps=6000, batch_size=64, lr=0.1, log=log)"
+      replace: "train(model, Xtr, Ytr, steps=3000, batch_size=64, lr=0.1, log=log)"
+
+"3.2":
+  setup: |
+    import numpy as np
+    from m02.tensor import Tensor
+
+"3.3":
+  setup: |
+    import numpy as np
+    from m02.tensor import Tensor
+
+"3.5":
+  # Two lines from inside a method: `py` code is for reading, `python` code runs.
+  edits:
+    - in: build
+      find: |-
+        ```python
+        x = x + self.attn(self.ln1(x))
+      replace: |-
+        ```py
+        x = x + self.attn(self.ln1(x))
+
+"3.7":
+  setup: |
+    import numpy as np
+    from m03.gpt import GPT
+  edits:
+    - in: build
+      find: 'from workbench.data import shakespeare      # or corpus("~/my-text.txt")'
+      replace: 'from workbench.data import shakespeare      # or corpus("my-text.txt"), added under Files'
+    - in: build
+      find: "losses = train_gpt(model, data, steps=1500, lr=3e-3,"
+      replace: "losses = train_gpt(model, data, steps=500, lr=3e-3,"
+    - in: build
+      find: |-
+        Expect a few minutes and a loss around 2.0: words, line breaks and speaker
+        names start to appear. Type prompts into the attention viewer and click
+        heads to pin them.
+      replace: |-
+        Expect about a minute and a loss around 2.3: line breaks, speaker names and
+        the first words start to appear. More steps get it lower. In the attention
+        viewer, type a prompt, pick a head and tap a token to see where it looks.
+    - in: explain
+      find: |-
+        Your engine trains at a few thousand tokens per second. In the next lesson
+        the same model in PyTorch runs much faster on the Apple GPU. That's not a
+        smarter algorithm, just the same arithmetic in fused, compiled kernels.
+      replace: |-
+        Your engine trains at a few thousand tokens per second. The same model in
+        PyTorch runs far faster on a GPU. That's not a smarter algorithm, just the
+        same arithmetic in fused, compiled kernels.
+
+"3.8":
+  setup: |
+    import numpy as np
+    from m03.train import build_char_vocab
+    from workbench import show_training
+    from workbench.data import shakespeare
+    text = shakespeare()
+    stoi, itos = build_char_vocab(text)
+    data = np.array([stoi[c] for c in text])
+  edits:
+    - in: hook
+      find: |-
+        You've earned a framework. PyTorch does what your engine does: tensors, a
+        graph recorded as you compute, `backward()`. It also runs on the Apple GPU
+        and has years of optimization behind it.
+      replace: |-
+        You've earned a framework. PyTorch does what your engine does: tensors, a
+        graph recorded as you compute, `backward()`. It also runs on GPUs and has
+        years of optimization behind it.
+    - in: build
+      find: |-
+        Then train it on the GPU and compare throughput with your engine:
+      replace: |-
+        PyTorch itself doesn't run in a browser. Here `torch` is a small stand-in,
+        written for this course: the same functions and the same numbers, on the CPU.
+        What you write works unchanged with the real one.
+
+        Train it, compare throughput with your engine, and keep the weights:
+    - in: build
+      find: |-
+        from m03.torch_gpt import TorchGPT, train_torch, pick_device
+        device = pick_device()                           # "mps" on Apple silicon
+        tm = TorchGPT(len(itos), block_size=128, n_embd=256, n_head=8, n_layer=6)
+        dash = show_training(f"PyTorch GPT on {device}")
+        losses = train_torch(tm, data, steps=3000, batch_size=64, device=device,
+                             log=lambda s, l: dash.log(s, loss=l, tokens=64 * 128))
+        dash.done()
+      replace: |-
+        import torch
+        from m03.torch_gpt import TorchGPT, train_torch
+        tm = TorchGPT(len(itos), block_size=64)      # 64 wide, 4 heads, 2 layers
+        dash = show_training("PyTorch GPT on Shakespeare")
+        losses = train_torch(tm, data, steps=600, batch_size=16,
+                             log=lambda s, l: dash.log(s, loss=l, tokens=16 * 64))
+        dash.done()
+        torch.save(tm.state_dict(), "gpt.pt")
+    - in: build
+      find: |-
+        That's a 4.8M-parameter model with 4× the context: about 1.5 for loss, and
+        recognizable verse.
+      replace: |-
+        That takes about a minute and gets the loss to about 2.1 with twice the
+        context. On a GPU, the same code with 6 layers of 256 (4.8M parameters) and
+        3,000 steps reaches about 1.5, and recognizable verse.
+    - in: explain
+      find: |-
+        The GPU speedup comes from running each operation as one kernel over the
+        whole tensor on thousands of cores, without Python in between. Your engine
+        spends most of its time in Python, building graph nodes. Same algorithm,
+        different machinery.
+
+        This is the module 3 checkpoint, and the model you'll take apart in
+        module 5. Save it: `torch.save(tm.state_dict(), "m03/gpt.pt")`.
+      replace: |-
+        On a GPU the speedup comes from running each operation as one kernel over
+        the whole tensor on thousands of cores, without Python in between. Your
+        engine spends most of its time in Python, building graph nodes. Same
+        algorithm, different machinery.
+
+        This is the module 3 checkpoint, and the model you'll take apart in
+        module 5.
+    - in: stretch
+      find: |-
+        Use `torch.compile(tm)` and measure the speedup. Then run the parity check
+        on MPS in float32. How close are the logits now, and why?
+      replace: |-
+        Run the parity check in float32 instead of float64. How close are the logits
+        now, and why? If you have a computer with PyTorch, copy your file there,
+        wrap the model in `torch.compile` and measure the speedup.
+
+"4.3":
+  edits:
+    - in: build
+      find: Above 95% held-out accuracy in a few seconds is normal.
+      replace: Above 95% held-out accuracy after ten seconds or so is normal.
+
+"4.4":
+  setup: &cnn |
+    import numpy as np
+    from workbench.checkpoints import shape_cnn
+    from workbench.data import shapes, SHAPE_CLASSES
+    model = shape_cnn()
+    Xt, Yt = shapes(500, seed=1)
+
+"4.5":
+  setup: *cnn
+
+"4.6":
+  setup: *cnn
+
+"5.1":
+  edits:
+    - in: build
+      find: |-
+        The rest of the module works on the Shakespeare GPT you trained in lesson
+        3.8 (save it there with `torch.save(m.state_dict(), "gpt.pt")`):
+      replace: |-
+        The rest of the module works on a Shakespeare GPT. This one has your
+        `TorchGPT` class and the sizes from lesson 3.8, but its weights had 6,000
+        steps of training instead of 600, so there's more inside to find. (To study
+        yours instead: `m.load_state_dict(torch.load("gpt.pt"))`.)
+    - in: build
+      find: |-
+        import torch
+        from m03.torch_gpt import TorchGPT
+        from m03.train import build_char_vocab
+        from workbench.data import shakespeare
+        text = shakespeare()
+        stoi, itos = build_char_vocab(text)
+        encode = lambda s: torch.tensor([stoi[c] for c in s])
+        decode = lambda ids: "".join(itos[int(i)] for i in ids)
+        m = TorchGPT(len(itos), 64)               # the sizes you trained with
+        m.load_state_dict(torch.load("gpt.pt")); m.eval()
+        idx = encode
+      replace: |-
+        import torch
+        from m03.train import build_char_vocab
+        from workbench.checkpoints import shakespeare_gpt
+        from workbench.data import shakespeare
+        text = shakespeare()
+        stoi, itos = build_char_vocab(text)
+        encode = lambda s: torch.tensor([stoi[c] for c in s])
+        decode = lambda ids: "".join(itos[int(i)] for i in ids)
+        m = shakespeare_gpt()
+        idx = encode
+    - in: stretch
+      find: |-
+        Load the Shakespeare GPT you trained in lesson 3.8, and use `show_attention`
+        on `cache["blocks.1.attn.pattern"][0]` (one head at a time).
+      replace: |-
+        Use `show_attention` on `cache["blocks.1.attn.pattern"][0]` (one head at a
+        time).
+  setup: &gpt |
+    import numpy as np
+    import torch
+    from m03.train import build_char_vocab
+    from workbench.checkpoints import shakespeare_gpt
+    from workbench.data import shakespeare
+    text = shakespeare()
+    stoi, itos = build_char_vocab(text)
+    encode = lambda s: torch.tensor([stoi[c] for c in s])
+    decode = lambda ids: "".join(itos[int(i)] for i in ids)
+    m = shakespeare_gpt()
+
+"5.2":
+  setup: |
+    import numpy as np
+    import torch
+    from m03.train import build_char_vocab
+    from m05.hooks import run, run_with_cache
+    from workbench.checkpoints import shakespeare_gpt
+    from workbench.data import shakespeare
+    text = shakespeare()
+    stoi, itos = build_char_vocab(text)
+    encode = lambda s: torch.tensor([stoi[c] for c in s])
+    decode = lambda ids: "".join(itos[int(i)] for i in ids)
+    m = shakespeare_gpt()
+    idx = encode("ROMEO:\nBut soft, what light")[None]
+
+"5.3":
+  setup: *gpt
+
+"5.4":
+  setup: |
+    import numpy as np
+    import torch
+
+"5.5":
+  setup: |
+    import numpy as np
+    import torch
+
+"5.6":
+  setup: *gpt
+  edits:
+    # A fifth of the text: keeping every activation for more takes gigabytes.
+    - in: build
+      find: "idx = torch.stack([data[i:i + 64] for i in range(0, 200_000, 64)])"
+      replace: "idx = torch.stack([data[i:i + 64] for i in range(0, 40_000, 64)])"
+    - in: build
+      find: |-
+        train_sae(sae, X, steps=4000, l1=0.1, log=lambda s, l: dash.log(s, l))
+      replace: |-
+        losses = train_sae(sae, X, steps=1500, lr=3e-3, l1=1.5, log=lambda s, l: dash.log(s, l))
+        dash.done()
+    - in: stretch
+      find: "Train SAEs with l1 in {0.03, 0.1, 0.3, 1} and plot variance explained"
+      replace: "Train SAEs with l1 in {0.5, 1, 2, 4} and plot variance explained"
+
+"5.7":
+  setup: &sae |
+    import numpy as np
+    import torch
+    from m03.train import build_char_vocab
+    from workbench.checkpoints import shakespeare_gpt, shakespeare_sae
+    from workbench.data import shakespeare
+    text = shakespeare()
+    stoi, itos = build_char_vocab(text)
+    encode = lambda s: torch.tensor([stoi[c] for c in s])
+    decode = lambda ids: "".join(itos[int(i)] for i in ids)
+    m = shakespeare_gpt()
+    data = encode(text)
+    idx = torch.stack([data[i:i + 64] for i in range(0, 40_000, 64)])
+    sae = shakespeare_sae(m, idx)
+
+"5.8":
+  setup: *sae
+  edits:
+    # Prompts that end alike, so the vector is about mood and not about the
+    # last character; scales that fit this model.
+    - in: build
+      find: 'pos = torch.stack([encode("sweet love, my joy"), encode("my love, my heart!")])'
+      replace: 'pos = torch.stack([encode("O sweet love, joy!"), encode("my love, my heart!")])'
+    - in: build
+      find: "for scale in [0, 2, 4, 8]:"
+      replace: "for scale in [0, 0.3, 0.6, 1.2]:"
+
+"5.9":
+  setup: *gpt
+
+"5.10":
+  setup: |
+    import numpy as np
+    import torch
+    from m05.induction import repeated_tokens
+    from workbench import show_matrix
+    from workbench.checkpoints import repeats_gpt
+    m = repeats_gpt()
+  also:
+    m05/critique.md: |
+      # Critique: "Head 1.0 performs in-context copying"
+
+      ## What the claim says
+
+      ## What I measured
+
+      ## What the evidence is missing
+
+      ## The claim it does support
+
+"6.1":
+  setup: |
+    import torch
+
+"6.2":
+  edits:
+    - in: build
+      find: "sft(m, tok, train, 800, lr=2e-3, log=lambda s, l: dash.log(s, l))"
+      replace: |-
+        losses = sft(m, tok, train, 400, lr=3e-3, log=lambda s, l: dash.log(s, l))
+        dash.done()
+
+"6.4":
+  setup: |
+    import numpy as np
+    import torch
+    from m03.torch_gpt import TorchGPT
+    from workbench.data import names
+  edits:
+    - in: build
+      find: |-
+        base = TorchGPT(len(tok), 16, n_embd=64, n_head=4, n_layer=2)
+        sft(base, tok, [("", n) for n in names() if len(n) <= 8], 1500)   # a name generator
+        vowel = lambda n: n[0] in "aeiou"
+        pool = [n for n in names() if len(n) <= 8]
+      replace: |-
+        base = TorchGPT(len(tok), 16, n_embd=32, n_head=4, n_layer=2)
+        vowel = lambda n: n[0] in "aeiou"
+        pool = [n for n in names() if len(n) <= 8]
+        dash = show_training(title="A name generator")
+        losses = sft(base, tok, [("", n) for n in pool[:4000]], 800, lr=3e-3, log=lambda s, l: dash.log(s, l))
+        dash.done()
+    - in: build
+      find: |-
+        dpo_train(base, tok, triples, 300, beta=0.1, log=lambda s, h: dash.log(s, h["loss"], margin=h["margin"]))
+      replace: |-
+        history = dpo_train(base, tok, triples, 150, beta=0.1, log=lambda s, h: dash.log(s, h["loss"], margin=h["margin"]))
+        dash.done()
+
+"6.3":
+  setup: |
+    import torch
+
+"6.5":
+  setup: |
+    import numpy as np
+    from m03.train import build_char_vocab
+    from workbench.data import shakespeare
+    text = shakespeare()
+    stoi, itos = build_char_vocab(text)
+    data = np.array([stoi[c] for c in text])
+  edits:
+    - in: build
+      find: |-
+        widths = [16, 24, 32, 48, 64, 96, 128]
+        N, L = size_sweep(widths, data[:900_000], data[900_000:], len(itos), steps=1500, block_size=64)
+      replace: |-
+        widths = [8, 12, 16, 24, 32, 48]
+        N, L = size_sweep(widths, data[:900_000], data[900_000:], len(itos), steps=300, block_size=16,
+                          log=lambda w, n, l: print(f"width {w}: {n:,} parameters, loss {l:.3f}"))
+    - in: build
+      find: |-
+        Use the Apple GPU (`device=pick_device()` in `train_torch`); the sweep takes
+        a few minutes.
+      replace: |-
+        The sweep takes about a minute. With bigger models and more steps the curve
+        gets cleaner; these are the sizes a phone has patience for.
+
+"7.1":
+  setup: |
+    import numpy as np
+    import torch
+    from m03.train import build_char_vocab
+    from workbench.checkpoints import shakespeare_gpt
+    from workbench.data import shakespeare
+    text = shakespeare()
+    stoi, itos = build_char_vocab(text)
+    data = np.array([stoi[c] for c in text])
+    encode = lambda s: torch.tensor([stoi[c] for c in s])
+    decode = lambda ids: "".join(itos[int(i)] for i in ids)
+    m = shakespeare_gpt()
+    prompt = encode("ROMEO:\nWhat light")[None]
+  edits:
+    - in: stretch
+      find: |-
+        Then measure step time for batch 1, 8, 64 on MPS. Where does your Mac's
+        critical batch seem to be?
+      replace: |-
+        Then measure step time for batch 1, 8 and 64. Where does this device's
+        critical batch seem to be?
+
+"7.2":
+  edits:
+    - in: build
+      find: |-
+        t = time.perf_counter(); a = generate_naive(m, prompt, 200); t1 = time.perf_counter() - t
+        t = time.perf_counter(); b = generate_cached(m, prompt, 200); t2 = time.perf_counter() - t
+      replace: |-
+        long = TorchGPT(len(itos), 256).eval()        # room for 256 tokens; untrained is as fast
+        t = time.perf_counter(); a = generate_naive(long, prompt, 200); t1 = time.perf_counter() - t
+        t = time.perf_counter(); b = generate_cached(long, prompt, 200); t2 = time.perf_counter() - t
+  setup: |
+    import numpy as np
+    import torch
+    from m03.train import build_char_vocab
+    from m03.torch_gpt import TorchGPT
+    from m07.decoding import generate_naive
+    from workbench.data import shakespeare
+    text = shakespeare()
+    stoi, itos = build_char_vocab(text)
+    encode = lambda s: torch.tensor([stoi[c] for c in s])
+    decode = lambda ids: "".join(itos[int(i)] for i in ids)
+    prompt = encode("ROMEO:\nWhat light")[None]
+
+"7.3":
+  setup: |
+    import numpy as np
+    import torch
+    from m03.train import build_char_vocab
+    from m06.scaling import eval_loss
+    from workbench.checkpoints import shakespeare_gpt
+    from workbench.data import shakespeare
+    text = shakespeare()
+    stoi, itos = build_char_vocab(text)
+    val_data = np.array([stoi[c] for c in text])[900_000:]
+    m = shakespeare_gpt()
+
+"7.4":
+  setup: |
+    import numpy as np
+
+"7.5":
+  setup: |
+    import numpy as np
+
+"7.6":
+  edits:
+    - in: build
+      find: "train_torch(small, data, 1500)                           # a draft for your Shakespeare model"
+      replace: "losses = train_torch(small, data, 400, batch_size=16)    # a draft for the Shakespeare model"
+  setup: |
+    import numpy as np
+    import torch
+    from m03.torch_gpt import TorchGPT, train_torch
+    from m03.train import build_char_vocab
+    from workbench.checkpoints import shakespeare_gpt
+    from workbench.data import shakespeare
+    text = shakespeare()
+    stoi, itos = build_char_vocab(text)
+    data = np.array([stoi[c] for c in text])
+    encode = lambda s: torch.tensor([stoi[c] for c in s])
+    decode = lambda ids: "".join(itos[int(i)] for i in ids)
+    m = shakespeare_gpt()
+    prompt = encode("ROMEO:\nWhat light")[None]
+
+"7.7":
+  setup: |
+    import numpy as np
+
+"8.1":
+  edits:
+    - in: hook
+      find: |-
+        This module runs real multi-process jobs on your Mac. `workbench.dist.launch(fn,
+        world_size, args)` starts the processes, connects them with
+        `torch.distributed` (gloo backend), runs `fn(rank, world_size, *args)` in
+        each, and returns the results. Your functions use `dist.send`,
+        `dist.recv` and `dist.isend`, exactly as on a cluster.
+      replace: |-
+        A page can't start processes, so here the ranks take turns in one.
+        `workbench.dist.launch(fn, world_size, args)` runs `fn(rank, world_size,
+        *args)` for every rank, moves on to another whenever one waits for a message,
+        and returns the results. Your functions use `dist.send`, `dist.recv` and
+        `dist.isend` exactly as on a cluster, and deadlock if they would there.
+    - in: stretch
+      find: |-
+        Time `ring_all_reduce` and `naive_all_reduce` for 10⁶ floats on 2, 4 and 8
+        processes. Does the naive one get slower with more ranks while the ring
+        stays flat? (On one machine the "network" is shared memory, so the
+        effect is weaker than on a cluster.)
+      replace: |-
+        Compare the two for 10⁶ floats on 2, 4 and 8 ranks. `network` holds the
+        traffic of the last launch: the bytes each rank sent, and the time the
+        messages would take over 10 GB/s links with 5 µs of latency. Does the naive
+        one get slower with more ranks while the ring stays flat?
+
+        ```python
+        from workbench.dist import launch, network
+        for world in [2, 4, 8]:
+            for how in ["naive", "ring"]:
+                results = launch(all_reduce_worker, world, (1_000_000, how))
+                print(f"{world} ranks, {how}: {network.seconds * 1e3:.2f} ms, most sent by a rank {max(network.sent) / 1e6:.0f} MB")
+        ```
+
+"8.4":
+  edits:
+    - in: build
+      find: |-
+        3. `pipeline_worker` (given) runs a real pipeline forward across
+           processes with send/recv; read it and run it.
+      replace: |-
+        3. `pipeline_worker` (given) runs a real pipeline forward across ranks with
+           send/recv; read it and run it.
+
+"8.5":
+  setup: |
+    import torch
+  edits:
+    - in: stretch
+      find: |-
+        Train your Shakespeare GPT with `torch.autocast("cpu", dtype=torch.bfloat16)`
+        (or on MPS) and compare the loss curve with fp32.
+      replace: |-
+        Train your Shakespeare GPT with `torch.autocast("cpu", dtype=torch.bfloat16)`
+        and compare the loss curve with fp32.
+
+"8.6":
+  setup: |
+    import numpy as np
+
+"m08":
+  edits:
+    - find: "with processes on your Mac:"
+      replace: "whose ranks take turns in your browser:"

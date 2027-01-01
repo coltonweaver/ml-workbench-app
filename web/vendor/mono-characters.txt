@@ -1,0 +1,23 @@
+# Code
+U+0020-007E
+# Latin-1, dashes, quotes, bullets, ellipsis
+U+00A0-00FF
+U+2010-2026
+# Greek
+U+0370-03FF
+# Superscripts, subscripts, modifier and phonetic letters used in formulas
+U+1D2C-1D6A
+U+2070-209C
+# Arrows, mathematical operators, brackets
+U+2190-21FF
+U+2200-22FF
+U+2308-230B
+U+27E8-27E9
+# Box drawing and blocks (tracebacks, tables)
+U+2500-259F
+# The marks for spaces and line ends in token views
+U+2420-2424
+U+23CE
+U+221E
+# x̂
+U+0302

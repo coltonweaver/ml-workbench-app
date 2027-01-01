@@ -11,8 +11,8 @@ predict:
     Suppose your tanh's backward used (1 − t) instead of (1 − t²). You compare
     it with finite differences at x = 0 only. Does the check catch the bug?
   options:
-    - Yes
-    - No
+    - "Yes"
+    - "No"
     - Only if h is small enough
   answer: 1
 mutants:

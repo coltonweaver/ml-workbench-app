@@ -162,6 +162,9 @@ public final class SidecarClient: @unchecked Sendable {
         process.environment = launch.environment()
 
         let inPipe = Pipe(), outPipe = Pipe(), errPipe = Pipe()
+        // Writing to a sidecar that has died should throw. The default is a
+        // SIGPIPE, which ends the app before it can show what went wrong.
+        _ = fcntl(inPipe.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
         process.standardInput = inPipe
         process.standardOutput = outPipe
         process.standardError = errPipe

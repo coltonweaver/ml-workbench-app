@@ -173,6 +173,7 @@ python/             the sidecar: runs the Jupyter kernel, pytest and the lesson 
   workbench_sidecar/
   tests/
 protocol.md         the JSON-lines protocol between the two
+web/                the course as a Claude artifact for a foldable phone, with its own README
 scripts/build-app.sh  builds and installs ML Workbench.app
 packaging/          Info.plist template and app icon
 ```

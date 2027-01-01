@@ -2,7 +2,9 @@
 name = "workbench-sidecar"
 version = "0.1.0"
 description = "Python side of ML Workbench: runs the learner's Jupyter kernel and test suites, speaks JSON lines over stdio."
-requires-python = ">=3.12"
+# uv takes the newest Python it finds, and torch comes out for a new one months
+# later. Raise the limit once uv.lock has a torch with wheels for it.
+requires-python = ">=3.12,<3.15"
 dependencies = [
     "anthropic>=2.3.0",
     "ipykernel>=6.29",

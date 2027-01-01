@@ -80,6 +80,9 @@ def _prediction(p: dict[str, Any], path: str, where: str,
         raise ContentError(f"{path}: {where} needs a prompt")
     if p["kind"] == "choice" and not p.get("options"):
         raise ContentError(f"{path}: choice predictions need options")
+    # YAML reads `- True` as a boolean and `- a: b` as a mapping.
+    if not all(isinstance(o, str) for o in p.get("options") or []):
+        raise ContentError(f"{path}: {where}.options must be text; put quotes around them")
     if p["kind"] != "text" and "answer" not in p:
         raise ContentError(f"{path}: {p['kind']} predictions need an answer")
     return Prediction(
